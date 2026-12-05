@@ -1,0 +1,50 @@
+name: MBQuickDemoiOSClient03
+options:
+  bundleIdPrefix: com.acmebank
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+targets:
+  MBQuickDemoiOSClient03:
+    type: application
+    platform: iOS
+    sources: [Sources/App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.acmebank.mbquickdemoiosclient03
+        PRODUCT_NAME: MBQuickDemoiOSClient03
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ENABLE_TESTABILITY: YES
+        # Let Xcode synthesise the Info.plist — it injects CFBundleIdentifier
+        # and all the CFBundle* boilerplate, so we never hand-maintain it.
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations~ipad: UIInterfaceOrientationPortrait
+        # CI hardening — see comments in sibling bootstraps for rationale.
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+  MBQuickDemoiOSClient03Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    settings:
+      base:
+        PRODUCT_NAME: MBQuickDemoiOSClient03Tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.acmebank.mbquickdemoiosclient03.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MBQuickDemoiOSClient03.app/MBQuickDemoiOSClient03"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+    dependencies:
+      - target: MBQuickDemoiOSClient03
+schemes:
+  MBQuickDemoiOSClient03:
+    build:
+      targets: { MBQuickDemoiOSClient03: all }
+    test:
+      targets: [MBQuickDemoiOSClient03Tests]
+      parallelizable: false

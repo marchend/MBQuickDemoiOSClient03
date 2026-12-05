@@ -1,0 +1,40 @@
+name: iOS Build & Test
+
+# Dedicated iOS workflow — XcodeGen-generated project needs a macOS runner
+# with Xcode, which the generic ci.yml (ubuntu-latest) cannot provide.
+# Mirrors ci.yml's trigger policy: PRs into develop and pushes to develop.
+
+on:
+  pull_request:
+    branches: ['develop']
+  push:
+    branches: ['develop']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build and test
+        run: |
+          xcodebuild test \
+            -project MBQuickDemoiOSClient03.xcodeproj \
+            -scheme MBQuickDemoiOSClient03 \
+            -destination 'platform=iOS Simulator,name=iPhone 15' \
+            CODE_SIGNING_ALLOWED=NO
