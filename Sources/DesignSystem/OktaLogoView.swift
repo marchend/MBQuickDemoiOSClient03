@@ -1,10 +1,17 @@
 import SwiftUI
 
-/// A simplified vector rendering of the Okta mark: a ring of evenly spaced
-/// dots inscribed in the given rect. Drawn as a single compound `Path` (no
-/// `Image`, no asset catalog entry) so it scales without blurring.
+/// A stylised stand-in for the Okta mark: a ring of evenly spaced dots
+/// inscribed in the given rect. It is NOT a reproduction of the brand
+/// asset (the real Okta logomark is a ring form, not a dot cluster) and no
+/// brand artwork was measured to produce it — this slice carries Okta
+/// branding without integrating Okta. Drawn as a single compound `Path`
+/// (no `Image`, no asset catalog entry) so it scales without blurring.
 struct OktaMarkShape: Shape {
-    /// Matches the real Okta logomark's dot count.
+    /// Dots in the ring. An arbitrary design choice, not a measured brand
+    /// fact: 8 divides 360° evenly and reads as a ring at small sizes.
+    /// It is still part of this shape's drawn contract, so
+    /// `LogoViewsTests.test_oktaMarkShape_drawsEightEvenlySpacedDots`
+    /// measures the emitted geometry rather than trusting this comment.
     private let dotCount = 8
 
     func path(in rect: CGRect) -> Path {

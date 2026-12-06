@@ -4,4 +4,14 @@
 // for a hosted demo environment sets its own BASE_URL here without
 // affecting local Debug runs. See Debug.xcconfig for the `://` escaping
 // rule (`:/$()/`) and the overall BASE_URL contract.
+//
+// INTENTIONALLY UNSET FOR NOW: the value below is the same loopback default
+// as Debug, which is correct only while the app runs on a simulator sharing
+// the host's localhost. A Release build installed on a device points at the
+// device's own loopback and simply fails to reach anything — a failure that
+// shows up on hardware, not in CI, and nothing in the repo catches it today
+// (ConfigurationTests asserts the key resolves to a valid URL, not that the
+// host is reachable). Set a real host here before any Release build leaves
+// the simulator; the networking seam (AppConfiguration, a later PR) should
+// fail fast on an unreachable base URL rather than degrade silently.
 BASE_URL = http:/$()/localhost:3000
