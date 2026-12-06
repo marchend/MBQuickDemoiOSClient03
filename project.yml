@@ -10,7 +10,12 @@ targets:
   MBQuickDemoiOSClient03:
     type: application
     platform: iOS
-    sources: [Sources/App]
+    sources: [Sources/App, Sources/DesignSystem]
+    # BASE_URL is defined per configuration in Config/*.xcconfig and read by
+    # Info.plist as $(BASE_URL) — never hardcode a host in source.
+    configFiles:
+      Debug: Config/Debug.xcconfig
+      Release: Config/Release.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.acmebank.mbquickdemoiosclient03
@@ -18,13 +23,13 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         ENABLE_TESTABILITY: YES
-        # Let Xcode synthesise the Info.plist — it injects CFBundleIdentifier
-        # and all the CFBundle* boilerplate, so we never hand-maintain it.
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_UISupportedInterfaceOrientations~ipad: UIInterfaceOrientationPortrait
+        # A hand-maintained Info.plist (committed below) carries the
+        # API_BASE_URL + ATS exception keys, so Xcode must NOT synthesise
+        # one. It still declares the full standard CFBundle* key set so the
+        # app installs on a simulator (a partial plist builds green but
+        # fails to install).
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Sources/App/Info.plist
         # CI hardening — see comments in sibling bootstraps for rationale.
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"

@@ -1,0 +1,7 @@
+// Release build configuration.
+//
+// Independently overridable from Debug.xcconfig — a Release build destined
+// for a hosted demo environment sets its own BASE_URL here without
+// affecting local Debug runs. See Debug.xcconfig for the `://` escaping
+// rule (`:/$()/`) and the overall BASE_URL contract.
+BASE_URL = http:/$()/localhost:3000
