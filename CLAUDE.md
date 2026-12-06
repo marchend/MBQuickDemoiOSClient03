@@ -51,10 +51,23 @@ Sources/App/
 Sources/DesignSystem/
   Colors.swift                 # the only file with colour literals (implemented)
   AcmeLogoView.swift            # vector hexagon + "A" glyph (implemented)
-  OktaLogoView.swift            # vector Okta mark (implemented)
+  OktaLogoView.swift            # vector Okta mark, a stylised stand-in,
+                               # not the brand asset (implemented)
+Sources/Contract/
+  JSONEncodable.swift         # hand-written stand-in for the ONE generator
+                              # infrastructure symbol the models-only
+                              # contract tree needs; delete when codegen is
+                              # re-run with Infrastructure (implemented)
+Generated/acme-mock-backend-api-v1/
+  .../OpenAPIs/Models/        # openapi-generator output, NEVER hand-edited;
+                              # compiled into the app target so a contract
+                              # break goes red (implemented)
 Tests/
   MBQuickDemoiOSClient03Tests.swift  # smoke test (implemented)
-  DesignSystem/                      # Colors + logo shape tests (implemented)
+  ConfigurationTests.swift           # BASE_URL -> API_BASE_URL chain (implemented)
+  ContractModelsTests.swift          # generated types compile + round-trip
+                                     # (implemented)
+  DesignSystem/                      # Colors + logo geometry tests (implemented)
 ```
 
 Planned (not yet present):
@@ -90,7 +103,11 @@ Tests/                 StubBankService.swift + view-model tests
   minus sign for negative amounts, account subtitle mapping (deferred —
   future PR).
 - **Contract** — the Mock Backend publishes `openapi.yaml`; generate types
-  against it rather than hand-writing (deferred — future PR).
+  against it rather than hand-writing. The generated models under
+  `Generated/acme-mock-backend-api-v1/` are committed AND compiled into the
+  app target (implemented) — never hand-edit them, and never add a
+  hand-written DTO that duplicates a contract payload. The networking code
+  that consumes them is deferred to a future PR.
 
 ## Deferred work
 

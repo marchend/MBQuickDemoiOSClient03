@@ -10,7 +10,17 @@ targets:
   MBQuickDemoiOSClient03:
     type: application
     platform: iOS
-    sources: [Sources/App, Sources/DesignSystem]
+    sources:
+      - Sources/App
+      - Sources/DesignSystem
+      # Hand-written stand-in for the single generator Infrastructure
+      # symbol (JSONEncodable) the models-only contract tree needs. Kept
+      # outside Generated/ because that tree is regenerated wholesale.
+      - Sources/Contract
+      # The generated contract types are COMPILED, not just committed: a
+      # tree nothing builds is dead weight CI proves nothing about, and the
+      # next author's cheapest path becomes a hand-written shadow DTO.
+      - Generated/acme-mock-backend-api-v1/OpenAPIClient/Classes/OpenAPIs
     # BASE_URL is defined per configuration in Config/*.xcconfig and read by
     # Info.plist as $(BASE_URL) — never hardcode a host in source.
     configFiles:
