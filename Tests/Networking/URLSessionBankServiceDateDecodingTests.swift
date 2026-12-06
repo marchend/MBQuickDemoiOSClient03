@@ -35,46 +35,27 @@ final class URLSessionBankServiceDateDecodingTests: XCTestCase {
         return calendar.date(from: DateComponents(year: year, month: month, day: day))!
     }
 
-    private static let homeFixtureJSON = """
-    {
-      "customer": {
-        "customerId": "cust-1002",
-        "firstName": "Bankuser",
-        "lastName": "One",
-        "phone": "+1-647-555-0198",
-        "authProvider": "Okta"
-      },
-      "accounts": [
-        {
-          "accountId": "acct-11",
-          "nickname": "Everyday Chequing",
-          "type": "CHEQUING",
-          "last4": "3310",
-          "balance": 1542.88,
-          "currency": "CAD"
-        }
-      ],
-      "recentTransactions": [
-        {
-          "transactionId": "txn-105",
-          "description": "Toronto Hydro",
-          "amount": -148.22,
-          "postedDate": "2024-05-20"
-        }
-      ]
-    }
-    """
+    /// Every `postedDate` in the spec's `GET /api/home` example, in the
+    /// order the contract returns them.
+    private static let expectedPostedDayComponents = [
+        (year: 2024, month: 5, day: 20),
+        (year: 2024, month: 5, day: 17),
+        (year: 2024, month: 5, day: 15),
+        (year: 2024, month: 5, day: 14),
+        (year: 2024, month: 5, day: 10)
+    ]
 
     /// Exercises each non-UTC time zone that previously would have shifted
     /// a naive `yyyy-MM-dd` + local-timezone parse onto the wrong calendar
-    /// day.
+    /// day, across the full five-transaction contract example (see
+    /// `ContractFixtures.homeJSON`) rather than a single trimmed row.
     func test_loadHome_decodesPostedDate_asTheCorrectUTCDay_regardlessOfHostTimeZone() async throws {
         for timeZoneIdentifier in ["America/Los_Angeles", "Pacific/Kiritimati", "UTC"] {
             NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: timeZoneIdentifier))
 
             StubURLProtocol.stub = StubURLProtocol.Stub(
                 statusCode: 200,
-                data: Data(Self.homeFixtureJSON.utf8)
+                data: ContractFixtures.homeData
             )
 
             let service = URLSessionBankService(
@@ -83,16 +64,27 @@ final class URLSessionBankServiceDateDecodingTests: XCTestCase {
             )
 
             let home = try await service.loadHome(token: "tok-123")
-            let transaction = try XCTUnwrap(
-                home.recentTransactions?.first,
+            let transactions = try XCTUnwrap(
+                home.recentTransactions,
                 "host time zone: \(timeZoneIdentifier)"
             )
 
             XCTAssertEqual(
-                transaction.postedDate,
-                expectedUTCDate(year: 2024, month: 5, day: 20),
-                "postedDate decoded incorrectly under host time zone \(timeZoneIdentifier)"
+                transactions.count,
+                Self.expectedPostedDayComponents.count,
+                "host time zone: \(timeZoneIdentifier)"
             )
+
+            for (transaction, expected) in zip(transactions, Self.expectedPostedDayComponents) {
+                XCTAssertEqual(
+                    transaction.postedDate,
+                    expectedUTCDate(year: expected.year, month: expected.month, day: expected.day),
+                    """
+                    postedDate for \(transaction.transactionId ?? "<nil id>") decoded \
+                    incorrectly under host time zone \(timeZoneIdentifier)
+                    """
+                )
+            }
         }
     }
 }

@@ -91,11 +91,77 @@ final class URLSessionBankService: BankServiceProtocol {
         }
     }
 
+    /// A decode failure here is the highest-signal event this app can see:
+    /// it means the Mock Backend's payload no longer matches
+    /// `Generated/acme-mock-backend-api-v1/`, i.e. contract drift — a field
+    /// gone `null`, a renamed key, or `postedDate` switching to full
+    /// ISO-8601. `BankServiceError` stays the three-case enum
+    /// docs/bootstrap.md pins, so rather than discard the `DecodingError`
+    /// context (which names the exact field), it is rendered into
+    /// `transportFailure`'s diagnostics-only `message` and logged in DEBUG.
+    /// The customer still sees the pinned transport copy; the engineer gets
+    /// the field name.
     private func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         do {
             return try decoder.decode(type, from: data)
+        } catch let decodingError as DecodingError {
+            let diagnostic = Self.diagnostic(for: decodingError, decoding: type)
+            #if DEBUG
+            print("[URLSessionBankService] contract drift — \(diagnostic)")
+            #endif
+            throw BankServiceError.transportFailure(message: diagnostic)
         } catch {
-            throw BankServiceError.transportFailure(message: "Unable to parse the server's response.")
+            throw BankServiceError.transportFailure(
+                message: "Unable to parse the server's response: \(error.localizedDescription)"
+            )
+        }
+    }
+
+    /// Renders a `DecodingError` as one log-safe line naming the failure
+    /// kind, the exact coding path, and Foundation's debug description —
+    /// e.g. `ApiHomeGet200Response decode failed: dataCorrupted at
+    /// recentTransactions[0].postedDate — Date string does not match format
+    /// expected by formatter.`
+    private static func diagnostic<T>(for error: DecodingError, decoding type: T.Type) -> String {
+        let kind: String
+        let context: DecodingError.Context
+        switch error {
+        case let .keyNotFound(key, errorContext):
+            kind = "keyNotFound(\(key.stringValue))"
+            context = errorContext
+        case let .typeMismatch(expectedType, errorContext):
+            kind = "typeMismatch(expected \(expectedType))"
+            context = errorContext
+        case let .valueNotFound(expectedType, errorContext):
+            kind = "valueNotFound(expected \(expectedType))"
+            context = errorContext
+        case let .dataCorrupted(errorContext):
+            kind = "dataCorrupted"
+            context = errorContext
+        @unknown default:
+            return "\(type) decode failed: \(error)"
+        }
+
+        let path = Self.description(ofCodingPath: context.codingPath, appending: error)
+        return "\(type) decode failed: \(kind) at \(path) — \(context.debugDescription)"
+    }
+
+    /// `keyNotFound` is the one case whose missing key is *not* already in
+    /// `context.codingPath`, so it is appended to keep the path pointing at
+    /// the offending field rather than its parent container.
+    private static func description(ofCodingPath codingPath: [CodingKey], appending error: DecodingError) -> String {
+        var keys = codingPath
+        if case let .keyNotFound(missingKey, _) = error {
+            keys.append(missingKey)
+        }
+        guard !keys.isEmpty else { return "<root>" }
+
+        return keys.reduce(into: "") { description, key in
+            if let index = key.intValue {
+                description += "[\(index)]"
+            } else {
+                description += description.isEmpty ? key.stringValue : ".\(key.stringValue)"
+            }
         }
     }
 
