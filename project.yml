@@ -17,6 +17,10 @@ targets:
       # symbol (JSONEncodable) the models-only contract tree needs. Kept
       # outside Generated/ because that tree is regenerated wholesale.
       - Sources/Contract
+      # Networking seam (BankServiceProtocol, URLSessionBankService,
+      # BankServiceError) and the in-memory session holder (SessionStore).
+      - Sources/Networking
+      - Sources/Session
       # The generated contract types are COMPILED, not just committed: a
       # tree nothing builds is dead weight CI proves nothing about, and the
       # next author's cheapest path becomes a hand-written shadow DTO.

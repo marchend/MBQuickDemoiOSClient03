@@ -62,21 +62,32 @@ Generated/acme-mock-backend-api-v1/
   .../OpenAPIs/Models/        # openapi-generator output, NEVER hand-edited;
                               # compiled into the app target so a contract
                               # break goes red (implemented)
+Sources/Networking/
+  BankServiceProtocol.swift   # signIn / loadHome seam, typed against the
+                              # generated contract models (implemented)
+  BankServiceError.swift      # unauthorized | invalidCredentials |
+                              # transportFailure (implemented)
+  URLSessionBankService.swift # URLSession + async/await; reads
+                              # API_BASE_URL; fixed-locale/UTC postedDate
+                              # decoding (implemented)
+Sources/Session/
+  SessionStore.swift          # @MainActor in-memory token + first name,
+                              # no Keychain/UserDefaults (implemented)
 Tests/
   MBQuickDemoiOSClient03Tests.swift  # smoke test (implemented)
   ConfigurationTests.swift           # BASE_URL -> API_BASE_URL chain (implemented)
   ContractModelsTests.swift          # generated types compile + round-trip
                                      # (implemented)
   DesignSystem/                      # Colors + logo geometry tests (implemented)
+  Networking/                        # StubBankService, StubURLProtocol,
+                                      # date-decoding + error-mapping tests
+                                      # (implemented)
+  Session/                           # SessionStore tests (implemented)
 ```
 
 Planned (not yet present):
 ```
-Sources/Networking/    BankService.swift, URLSessionBankService.swift,
-                       Models.swift, BankServiceError.swift, AppConfiguration.swift
-Sources/Session/       SessionStore.swift
 Sources/Features/      Login/, Landing/ (views + view models)
-Tests/                 StubBankService.swift + view-model tests
 ```
 
 ## Planned architecture (from docs/bootstrap.md)
@@ -91,34 +102,33 @@ Tests/                 StubBankService.swift + view-model tests
 - **Configuration** — `BASE_URL` is defined per build configuration in
   `Config/*.xcconfig` and exposed via `Info.plist`'s `API_BASE_URL` key, with
   an ATS exception for local plaintext HTTP (implemented). The networking
-  code that reads it — `BankService` protocol + `URLSessionBankService`
+  code that reads it — `BankServiceProtocol` + `URLSessionBankService`
   implementation calling `POST /api/login` and `GET /api/home` against the
-  Mock Backend — is deferred to a future PR.
+  Mock Backend — is implemented (no screen calls it yet; that's the
+  Login/Landing PRs).
 - **Session** — `SessionStore`, an in-memory `@MainActor` observable holding
   token + first name; does not survive relaunch, no Keychain/UserDefaults
-  persistence (deferred — future PR).
+  persistence (implemented; not yet wired into the app root).
 - **Features** — `LoginView`/`LoginViewModel` and
   `LandingView`/`LandingViewModel` (deferred — future PR).
-- **Formatting helpers** — fixed-locale `yyyy-MM-dd` date parsing, true
-  minus sign for negative amounts, account subtitle mapping (deferred —
-  future PR).
+- **Formatting helpers** — fixed-locale `yyyy-MM-dd` date parsing is
+  implemented in `URLSessionBankService`'s decoder; true minus sign for
+  negative amounts and account subtitle mapping are still deferred —
+  future PR.
 - **Contract** — the Mock Backend publishes `openapi.yaml`; generate types
   against it rather than hand-writing. The generated models under
   `Generated/acme-mock-backend-api-v1/` are committed AND compiled into the
   app target (implemented) — never hand-edit them, and never add a
-  hand-written DTO that duplicates a contract payload. The networking code
-  that consumes them is deferred to a future PR.
+  hand-written DTO that duplicates a contract payload. `BankServiceProtocol`
+  and `URLSessionBankService` consume them directly (implemented).
 
 ## Deferred work
 
-- Login screen + view model, Landing screen + view model.
-- `BankService`/`URLSessionBankService`/`Models`/`BankServiceError`/
-  `AppConfiguration`.
-- `SessionStore` (in-memory session).
-- Real Mock Backend integration (`/api/login`, `/api/home`) — the
-  configuration plumbing (`BASE_URL`, ATS exception) is implemented, but no
-  networking code calls it yet.
-- Date/amount formatting helpers, account subtitle mapping.
+- Login screen + view model, Landing screen + view model — the first call
+  sites for `BankServiceProtocol`/`SessionStore`; the app root still shows
+  the static `RootView` placeholder.
+- Date/amount formatting helpers (beyond `postedDate` decoding, which is
+  implemented), account subtitle mapping.
 - Stubbed-service view-model tests; the brief's §7 "exercised against the
   live Mock Backend with screenshots" verification process.
 - Everything in the brief's §9 explicit deferred list: real Okta/OIDC, JWTs,
