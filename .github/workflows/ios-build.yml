@@ -20,7 +20,11 @@ permissions:
 
 jobs:
   build-and-test:
-    runs-on: macos-14
+    # Was macos-14, which GitHub cancelled at job start (1s, zero steps, no
+    # superseding run). A cancelled check reads as a CI FAILURE to the PR
+    # monitor, not as "skipped", so every PR here would route into the CI-fix
+    # loop. macos-15 is the runner MothershipCode's own iOS template pins.
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -31,10 +35,33 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      - name: Prepare iOS Simulator
+        # Runner VMs are inconsistent about which simulator *devices* are
+        # pre-created for the selected Xcode, so a hardcoded
+        # `name=iPhone 15` fails nondeterministically with "Unable to find a
+        # device matching the provided destination specifier". Resolve a
+        # concrete device here and target it by UDID.
+        id: sim
+        run: |
+          set -euo pipefail
+          SIM_UDID="$(xcrun simctl list devices available --json | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next((x["udid"] for rt in d if "iOS" in rt for x in d[rt] if x.get("isAvailable") and "iPhone" in x.get("name","")), ""))')"
+          if [[ -z "$SIM_UDID" ]]; then
+            echo "No pre-created iPhone simulator on this runner — creating one."
+            RUNTIME="$(xcrun simctl list runtimes available --json | python3 -c 'import json,sys; r=[x["identifier"] for x in json.load(sys.stdin)["runtimes"] if x.get("isAvailable") and "iOS" in x.get("name","")]; print(r[-1] if r else "")')"
+            DEVTYPE="$(xcrun simctl list devicetypes --json | python3 -c 'import json,sys; t=[x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if "iPhone" in x.get("name","")]; print(t[-1] if t else "")')"
+            if [[ -z "$RUNTIME" || -z "$DEVTYPE" ]]; then
+              echo "::error::No iOS Simulator runtime or iPhone device type available on this runner." >&2
+              exit 1
+            fi
+            SIM_UDID="$(xcrun simctl create ci-iphone "$DEVTYPE" "$RUNTIME")"
+          fi
+          echo "Using iOS Simulator UDID: $SIM_UDID"
+          echo "destination=platform=iOS Simulator,id=$SIM_UDID" >> "$GITHUB_OUTPUT"
+
       - name: Build and test
         run: |
           xcodebuild test \
             -project MBQuickDemoiOSClient03.xcodeproj \
             -scheme MBQuickDemoiOSClient03 \
-            -destination 'platform=iOS Simulator,name=iPhone 15' \
+            -destination '${{ steps.sim.outputs.destination }}' \
             CODE_SIGNING_ALLOWED=NO
