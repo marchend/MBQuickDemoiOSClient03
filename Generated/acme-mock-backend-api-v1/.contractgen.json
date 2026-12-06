@@ -1,0 +1,14 @@
+{
+  "files": [
+    "OpenAPIClient/Classes/OpenAPIs/Models/Account.swift",
+    "OpenAPIClient/Classes/OpenAPIs/Models/ApiHomeGet200Response.swift",
+    "OpenAPIClient/Classes/OpenAPIs/Models/ApiLoginPost200Response.swift",
+    "OpenAPIClient/Classes/OpenAPIs/Models/ApiLoginPostRequest.swift",
+    "OpenAPIClient/Classes/OpenAPIs/Models/Customer.swift",
+    "OpenAPIClient/Classes/OpenAPIs/Models/ModelError.swift",
+    "OpenAPIClient/Classes/OpenAPIs/Models/Transaction.swift"
+  ],
+  "generatorVersion": "7.7.0",
+  "specSha": "fafce9e49e47a88b7ede04a05e6a1f6fa916d96122f32c7025832376ec80bcb4",
+  "stack": "ios"
+}

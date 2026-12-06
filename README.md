@@ -42,6 +42,21 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 15'
 ```
 
+## Configuration
+
+The app's API host is never hardcoded. It is defined as `BASE_URL` per build
+configuration in `Config/Debug.xcconfig` / `Config/Release.xcconfig`,
+exposed to the app via the `API_BASE_URL` key in `Sources/App/Info.plist`
+(`$(BASE_URL)`, expanded by Xcode at build time), and read at runtime via
+`Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL")`.
+
+Both xcconfigs default to `http://localhost:3000` (the local Mock Backend).
+To point a configuration at a different host — e.g. a hosted demo
+environment for Release — edit `BASE_URL` in the matching xcconfig file and
+re-run `xcodegen generate`. Note that a bare `//` starts a comment in
+xcconfig syntax, so write `://` as `:/$()/` (the empty `$()` macro expands
+to nothing), e.g. `BASE_URL = https:/$()/demo.acmebank.example.com`.
+
 ## CI
 
 `.github/workflows/ios-build.yml` runs `xcodegen generate && xcodebuild test`

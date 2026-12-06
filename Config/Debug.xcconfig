@@ -1,0 +1,13 @@
+// Debug build configuration.
+//
+// BASE_URL is the single source of truth for the app's API host — see
+// AppConfiguration (networking seam, added in a later PR) which reads it
+// via Info.plist's API_BASE_URL key. This demo value points at a locally
+// running Mock Backend instance; override it here (or supply a different
+// xcconfig) to point the Debug build at a hosted copy without touching any
+// Swift source.
+//
+// NOTE: a bare `//` starts a comment in xcconfig, so `://` must be written
+// as `:/$()/` (the empty `$()` macro expands to nothing) or the value is
+// silently truncated at the first `//`.
+BASE_URL = http:/$()/localhost:3000

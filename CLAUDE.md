@@ -37,18 +37,41 @@ CI (`.github/workflows/ios-build.yml`) runs the same on every PR/push to
 
 ```
 project.yml                  # XcodeGen project definition of record
+Config/
+  Debug.xcconfig             # BASE_URL per configuration (implemented)
+  Release.xcconfig           # BASE_URL per configuration (implemented)
 Sources/App/
-  AcmeBankApp.swift           # @main — WindowGroup { ContentView() } (implemented)
-  ContentView.swift           # placeholder Hello-World screen (implemented)
+  AcmeBankApp.swift           # @main — WindowGroup { RootView() } (implemented)
+  RootView.swift               # placeholder root screen, renders the design
+                               # system as a smoke check (implemented)
+  Info.plist                  # API_BASE_URL ($(BASE_URL)), ATS exception,
+                               # portrait-only orientation (implemented)
   PrivacyInfo.xcprivacy       # privacy manifest stub (implemented)
   Resources/Assets.xcassets/  # stub asset catalog + AppIcon set (implemented)
+Sources/DesignSystem/
+  Colors.swift                 # the only file with colour literals (implemented)
+  AcmeLogoView.swift            # vector hexagon + "A" glyph (implemented)
+  OktaLogoView.swift            # vector Okta mark, a stylised stand-in,
+                               # not the brand asset (implemented)
+Sources/Contract/
+  JSONEncodable.swift         # hand-written stand-in for the ONE generator
+                              # infrastructure symbol the models-only
+                              # contract tree needs; delete when codegen is
+                              # re-run with Infrastructure (implemented)
+Generated/acme-mock-backend-api-v1/
+  .../OpenAPIs/Models/        # openapi-generator output, NEVER hand-edited;
+                              # compiled into the app target so a contract
+                              # break goes red (implemented)
 Tests/
   MBQuickDemoiOSClient03Tests.swift  # smoke test (implemented)
+  ConfigurationTests.swift           # BASE_URL -> API_BASE_URL chain (implemented)
+  ContractModelsTests.swift          # generated types compile + round-trip
+                                     # (implemented)
+  DesignSystem/                      # Colors + logo geometry tests (implemented)
 ```
 
 Planned (not yet present):
 ```
-Sources/DesignSystem/  Palette.swift, AcmeHexagonLogo.swift, OktaMark.swift
 Sources/Networking/    BankService.swift, URLSessionBankService.swift,
                        Models.swift, BankServiceError.swift, AppConfiguration.swift
 Sources/Session/       SessionStore.swift
@@ -59,15 +82,18 @@ Tests/                 StubBankService.swift + view-model tests
 ## Planned architecture (from docs/bootstrap.md)
 
 - **App root** — routes to Login or Landing based on `SessionStore` state
-  (deferred — future PR; currently shows a static placeholder).
-- **Design system** — `Palette.swift` is the only place colour literals
+  (deferred — future PR; currently shows `RootView`, a static placeholder
+  that renders the design system).
+- **Design system** — `Colors.swift` is the only place colour literals
   live (navy/white/grey palette, one soft-green exception for a tick icon);
-  `AcmeHexagonLogo` / `OktaMark` are vector `Shape`s drawn in code, no image
-  assets (deferred — future PR).
-- **Networking** — `BankService` protocol + `URLSessionBankService`
+  `AcmeLogoView` / `OktaLogoView` are vector `Shape`s drawn in code, no
+  image assets (implemented).
+- **Configuration** — `BASE_URL` is defined per build configuration in
+  `Config/*.xcconfig` and exposed via `Info.plist`'s `API_BASE_URL` key, with
+  an ATS exception for local plaintext HTTP (implemented). The networking
+  code that reads it — `BankService` protocol + `URLSessionBankService`
   implementation calling `POST /api/login` and `GET /api/home` against the
-  Mock Backend; base URL from Info.plist via `AppConfiguration`, never a
-  literal (deferred — future PR).
+  Mock Backend — is deferred to a future PR.
 - **Session** — `SessionStore`, an in-memory `@MainActor` observable holding
   token + first name; does not survive relaunch, no Keychain/UserDefaults
   persistence (deferred — future PR).
@@ -77,7 +103,11 @@ Tests/                 StubBankService.swift + view-model tests
   minus sign for negative amounts, account subtitle mapping (deferred —
   future PR).
 - **Contract** — the Mock Backend publishes `openapi.yaml`; generate types
-  against it rather than hand-writing (deferred — future PR).
+  against it rather than hand-writing. The generated models under
+  `Generated/acme-mock-backend-api-v1/` are committed AND compiled into the
+  app target (implemented) — never hand-edit them, and never add a
+  hand-written DTO that duplicates a contract payload. The networking code
+  that consumes them is deferred to a future PR.
 
 ## Deferred work
 
@@ -85,11 +115,10 @@ Tests/                 StubBankService.swift + view-model tests
 - `BankService`/`URLSessionBankService`/`Models`/`BankServiceError`/
   `AppConfiguration`.
 - `SessionStore` (in-memory session).
-- Design system: `Palette`, `AcmeHexagonLogo`, `OktaMark`.
-- Real Mock Backend integration (`/api/login`, `/api/home`), ATS exception
-  for `http://localhost:3000`.
+- Real Mock Backend integration (`/api/login`, `/api/home`) — the
+  configuration plumbing (`BASE_URL`, ATS exception) is implemented, but no
+  networking code calls it yet.
 - Date/amount formatting helpers, account subtitle mapping.
-- Placeholder-colour (`#8A8F98`) and other visual acceptance criteria.
 - Stubbed-service view-model tests; the brief's §7 "exercised against the
   live Mock Backend with screenshots" verification process.
 - Everything in the brief's §9 explicit deferred list: real Okta/OIDC, JWTs,
