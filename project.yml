@@ -13,6 +13,8 @@ targets:
     sources:
       - Sources/App
       - Sources/DesignSystem
+      # Feature screens + view models (Login, Landing, ...).
+      - Sources/Features
       # Hand-written stand-in for the single generator Infrastructure
       # symbol (JSONEncodable) the models-only contract tree needs. Kept
       # outside Generated/ because that tree is regenerated wholesale.

@@ -6,10 +6,12 @@ final class MBQuickDemoiOSClient03Tests: XCTestCase {
     /// app module. Real behavior tests (Login/Landing view models, stubbed
     /// BankService) belong in feature stories.
     ///
-    /// SCAFFOLDING(MBQD3-6): pins the placeholder `RootView` only. It is
-    /// deleted by the same story that deletes `Sources/App/RootView.swift`,
-    /// so it never becomes the reason the scaffold "can't" be removed.
-    func test_rootView_initializes() {
-        _ = RootView()
+    /// The placeholder `RootView()` this used to pin was removed by
+    /// MBQD3-6, which replaced it with the real `LoginView()` as the
+    /// app's launch screen — see `LoginViewModelTests` for the Login
+    /// screen's own tests.
+    @MainActor
+    func test_loginView_initializes() {
+        _ = LoginView()
     }
 }
