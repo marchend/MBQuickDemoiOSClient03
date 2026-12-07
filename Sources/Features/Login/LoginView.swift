@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The static, presentational Login screen (docs/bootstrap.md §4.1): a
-/// decorative Okta-branded browser-chrome strip, the Acme hexagon logo,
+/// decorative Okta-branded browser-chrome strip pinned to the top (the
+/// page scrolls *under* it, it does not scroll away), the Acme logo,
 /// title/subtitle, labelled Username and masked Password fields, a "Keep
 /// me signed in" checkbox, a full-width Sign in button, and a footer
 /// pinned to the bottom.
@@ -21,38 +22,42 @@ struct LoginView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                BrowserChromeBar()
+            VStack(spacing: 24) {
+                AcmeLogoView(size: 72)
+                    .padding(.top, 32)
 
-                VStack(spacing: 24) {
-                    AcmeLogoView(size: 72)
-                        .padding(.top, 32)
+                VStack(spacing: 4) {
+                    Text("Acme Bank")
+                        .font(.title2.bold())
+                        .foregroundColor(Colors.textPrimary)
+                        .accessibilityIdentifier("login.title")
 
-                    VStack(spacing: 4) {
-                        Text("Acme Bank")
-                            .font(.title2.bold())
-                            .foregroundColor(Colors.textPrimary)
-                            .accessibilityIdentifier("login.title")
-
-                        Text("Sign in to your account")
-                            .font(.subheadline)
-                            .foregroundColor(Colors.textSecondary)
-                            .accessibilityIdentifier("login.subtitle")
-                    }
-
-                    VStack(alignment: .leading, spacing: 16) {
-                        usernameField
-                        passwordField
-                        keepSignedInRow
-                    }
-
-                    signInButton
+                    Text("Sign in to your account")
+                        .font(.subheadline)
+                        .foregroundColor(Colors.textSecondary)
+                        .accessibilityIdentifier("login.subtitle")
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 32)
+
+                VStack(alignment: .leading, spacing: 16) {
+                    usernameField
+                    passwordField
+                    keepSignedInRow
+                }
+
+                signInButton
             }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 32)
         }
         .background(Colors.background)
+        // The chrome strip is *static*: the page scrolls under it, it does
+        // not scroll away with the content. Pinned the same way as the
+        // footer below — inside the ScrollView's content it would vanish
+        // the moment the keyboard pushed the form up, and the
+        // browser-page illusion would break.
+        .safeAreaInset(edge: .top) {
+            BrowserChromeBar()
+        }
         .safeAreaInset(edge: .bottom) {
             footer
         }
@@ -67,12 +72,16 @@ struct LoginView: View {
                 .font(.footnote.bold())
                 .foregroundColor(Colors.textPrimary)
 
-            TextField("", text: $viewModel.username, prompt: placeholder("Enter your username"))
+            TextField("", text: $viewModel.username)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
                 .focused($focusedField, equals: .username)
                 .foregroundColor(Colors.textPrimary)
+                .accessibilityLabel("Username")
+                .overlay(alignment: .leading) {
+                    placeholder("name@acmebank.com", isVisible: viewModel.username.isEmpty)
+                }
                 .padding(12)
                 .background(Colors.surface)
                 .overlay(fieldBorder)
@@ -89,20 +98,30 @@ struct LoginView: View {
             HStack(spacing: 8) {
                 Group {
                     if viewModel.isPasswordVisible {
-                        TextField("", text: $viewModel.password, prompt: placeholder("Enter your password"))
+                        TextField("", text: $viewModel.password)
                             .accessibilityIdentifier("login.password.visible")
                     } else {
-                        SecureField("", text: $viewModel.password, prompt: placeholder("Enter your password"))
+                        SecureField("", text: $viewModel.password)
                             .accessibilityIdentifier("login.password.masked")
                     }
                 }
+                // The two branches are different view types, so toggling
+                // the mask replaces the field rather than updating it.
+                // `.id` makes that identity change explicit instead of
+                // implicit; `togglePasswordVisibility()` puts the focus
+                // back afterwards so the keyboard does not drop.
+                .id(viewModel.isPasswordVisible)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
                 .focused($focusedField, equals: .password)
                 .foregroundColor(Colors.textPrimary)
+                .accessibilityLabel("Password")
+                .overlay(alignment: .leading) {
+                    placeholder("Enter your password", isVisible: viewModel.password.isEmpty)
+                }
 
                 Button {
-                    viewModel.toggleShowPassword()
+                    togglePasswordVisibility()
                 } label: {
                     Image(systemName: viewModel.isPasswordVisible ? "eye.slash.fill" : "eye.fill")
                         .foregroundColor(Colors.textSecondary)
@@ -163,12 +182,51 @@ struct LoginView: View {
             .stroke(Colors.border, lineWidth: 1)
     }
 
-    /// Explicit placeholder colour (`Colors.placeholder`, `#8A8F98`) on
-    /// every placeholder `Text`. The platform default placeholder renders
-    /// blue on iOS 26, which reads as a filled-in value — this app never
-    /// inherits the platform default (docs/bootstrap.md §4).
-    private func placeholder(_ text: String) -> Text {
-        Text(text).foregroundColor(Colors.placeholder)
+    /// Placeholder text drawn as an overlay `Text` rather than through
+    /// `TextField(prompt:)`.
+    ///
+    /// `prompt:` renders in the field's *placeholder* style, and a
+    /// `foregroundColor` carried on the prompt `Text` is dropped on
+    /// several iOS versions — the system substitutes its own placeholder
+    /// colour. That failure is silent: the source would still say
+    /// `Colors.placeholder` while the screen rendered the platform blue
+    /// that reads as a filled-in value, which is exactly the defect
+    /// docs/bootstrap.md §4 rule 1 exists to stop, and nothing in the
+    /// unit suite renders a view to catch it. An overlay `Text` is
+    /// ordinary text: `#8A8F98` is set by us and cannot be substituted.
+    ///
+    /// Hidden once the field has content, never hit-tested (taps fall
+    /// through to the field), and hidden from VoiceOver — each field
+    /// carries its own `accessibilityLabel`, which `prompt:` used to
+    /// supply.
+    private func placeholder(_ text: String, isVisible: Bool) -> some View {
+        Text(text)
+            .font(.body)
+            .foregroundColor(Colors.placeholder)
+            .opacity(isVisible ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    /// Flips the password mask and, when the password field was focused,
+    /// re-asserts that focus.
+    ///
+    /// `TextField` and `SecureField` are different view types, so the
+    /// mask toggle tears the focused field down and builds a new one.
+    /// Without restoring focus the keyboard dismisses mid-typing and the
+    /// customer has to tap back into the field to carry on. The text
+    /// itself lives on the view model and is unaffected either way. The
+    /// hop through `Task` defers the focus write until after SwiftUI has
+    /// installed the replacement field — assigning it in the same turn
+    /// targets the field that is on its way out.
+    private func togglePasswordVisibility() {
+        let wasFocused = focusedField == .password
+        viewModel.toggleShowPassword()
+        guard wasFocused else { return }
+
+        Task { @MainActor in
+            focusedField = .password
+        }
     }
 }
 
