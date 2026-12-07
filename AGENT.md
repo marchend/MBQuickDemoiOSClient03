@@ -41,11 +41,7 @@ Config/
   Debug.xcconfig             # BASE_URL per configuration (implemented)
   Release.xcconfig           # BASE_URL per configuration (implemented)
 Sources/App/
-  AcmeBankApp.swift           # @main — WindowGroup { LandingView(content:
-                               # LandingSampleData.sample) }; the sample-data
-                               # argument is tagged
-                               # SCAFFOLDING(LANDING-DATA-LOADING) and leaves
-                               # with the data-loading story (implemented)
+  AcmeBankApp.swift           # @main — WindowGroup { LoginView() } (implemented)
   Info.plist                  # API_BASE_URL ($(BASE_URL)), ATS exception,
                                # portrait-only orientation (implemented)
   PrivacyInfo.xcprivacy       # privacy manifest stub (implemented)
@@ -91,6 +87,14 @@ Sources/Networking/
 Sources/Session/
   SessionStore.swift          # @MainActor in-memory token + first name,
                               # no Keychain/UserDefaults (implemented)
+Sources/Features/Login/
+  LoginView.swift              # static Login screen per bootstrap.md §4.1
+                               # (implemented)
+  LoginViewModel.swift         # cosmetic view-state only: username,
+                               # password, mask-reveal, keep-signed-in
+                               # toggle; no submit/validation (implemented)
+  Components/BrowserChromeBar.swift  # decorative, non-interactive
+                                      # Okta-branded chrome strip (implemented)
 Tests/
   ConfigurationTests.swift           # BASE_URL -> API_BASE_URL chain (implemented)
   ContractModelsTests.swift          # generated types compile + round-trip
@@ -105,18 +109,16 @@ Tests/
   LandingViewTests.swift              # derived section/row-text + colour
                                       # assertions
                                       # (implemented)
-```
-
-Planned (not yet present):
-```
-Sources/Features/Login/      LoginView/LoginViewModel
+  Features/Login/                    # LoginViewModel toggle-state tests
+                                      # (implemented)
 ```
 
 ## Planned architecture (from docs/bootstrap.md)
 
-- **App root** — routes to Login or Landing based on `SessionStore` state
-  (deferred — future PR; currently always shows `LandingView` built from
-  the in-memory `LandingSampleData` sample, per the Landing-screen story).
+- **App root** — launches directly into `LoginView` (implemented). Routing
+  to Landing based on `SessionStore` state is still future work; the
+  Landing screen itself exists (built from the in-memory
+  `LandingSampleData` sample) but is not yet wired into the app root.
 - **Design system** — `Colors.swift` is the only place colour literals
   live (navy/white/grey palette, one soft-green exception for a tick icon);
   `AcmeLogoView` / `OktaLogoView` are vector `Shape`s drawn in code, no
@@ -126,15 +128,18 @@ Sources/Features/Login/      LoginView/LoginViewModel
   an ATS exception for local plaintext HTTP (implemented). The networking
   code that reads it — `BankServiceProtocol` + `URLSessionBankService`
   implementation calling `POST /api/login` and `GET /api/home` against the
-  Mock Backend — is implemented (no screen calls it yet; that's the
-  Login/Landing PRs).
+  Mock Backend — is implemented (no screen calls it yet; that's a follow-up
+  story that wires Login's Sign in button to it).
 - **Session** — `SessionStore`, an in-memory `@MainActor` observable holding
   token + first name; does not survive relaunch, no Keychain/UserDefaults
-  persistence (implemented; not yet wired into the app root).
-- **Features** — `LandingView` (static layout driven by the in-memory §5.2
-  sample, implemented); `LoginView`/`LoginViewModel` (deferred — future
-  PR). Loading real data into `LandingView` (`GET /api/home`, session
-  wiring, `Log out` behaviour) is also deferred — future PR.
+  persistence (implemented; not yet wired into the Login screen or the app
+  root).
+- **Features** — `LoginView`/`LoginViewModel` (implemented, static/cosmetic
+  only — no validation, no network, Sign in button is a no-op) and
+  `LandingView` (static layout driven by the in-memory §5.2 sample,
+  implemented). Loading real data into `LandingView` (`GET /api/home`,
+  session wiring, `Log out` behaviour) and wiring it into the app root are
+  both deferred — future PR.
 - **Formatting helpers** — fixed-locale `yyyy-MM-dd` date parsing is
   implemented both in `URLSessionBankService`'s decoder and in
   `Sources/Landing/Formatting/LandingDateFormatting.swift`; true minus
@@ -149,11 +154,14 @@ Sources/Features/Login/      LoginView/LoginViewModel
 
 ## Deferred work
 
-- Login screen + view model; session-based App-root routing between Login
-  and Landing (the app currently always shows `LandingView`).
+- Session-based App-root routing between Login and Landing (the app
+  currently always shows `LoginView`).
 - Loading real data into `LandingView` — `GET /api/home`, the loading
   spinner, the 401/retry paths, and what `Log out` actually does — the
   first call sites for `BankServiceProtocol`/`SessionStore` from a screen.
+- Login behaviour: validation, the disabled-button hint, a spinner, inline
+  error states, and actually calling `BankServiceProtocol`/`SessionStore`
+  from the Sign in button (today a no-op) — a follow-up story.
 - Stubbed-service view-model tests; the brief's §7 "exercised against the
   live Mock Backend with screenshots" verification process.
 - Everything in the brief's §9 explicit deferred list: real Okta/OIDC, JWTs,
