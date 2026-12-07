@@ -7,13 +7,23 @@ import SwiftUI
 /// me signed in" checkbox, a full-width Sign in button, and a footer
 /// pinned to the bottom.
 ///
-/// Nothing here talks to Okta, validates input, or navigates — the Sign
-/// in button is enabled but its tap handler is a no-op. Behaviour
+/// Nothing here talks to Okta or validates input — the Sign in button is
+/// enabled and invokes `onSignIn` (wired by `RootView` to present the
+/// Landing screen), but performs no real authentication. Behaviour
 /// (disabled-button hint, spinner, inline errors, real auth) lands in a
 /// follow-up story.
 struct LoginView: View {
     @StateObject private var viewModel = LoginViewModel()
     @FocusState private var focusedField: Field?
+
+    /// Fires when the Sign in button is tapped. Defaults to a no-op so
+    /// the `#Preview` below and any direct `LoginView()` construction
+    /// (e.g. `Tests/MBQuickDemoiOSClient03Tests.swift`) keep compiling
+    /// unchanged. `RootView` is the only caller that supplies a real
+    /// closure (flips to the Landing screen) — no validation, no
+    /// network call, no loading/error state added here, per MBQD3-22's
+    /// explicit scope.
+    var onSignIn: () -> Void = {}
 
     private enum Field: Hashable {
         case username
@@ -152,10 +162,7 @@ struct LoginView: View {
     }
 
     private var signInButton: some View {
-        Button {
-            // No-op in this slice — real sign-in behaviour (validation,
-            // network call, navigation to Landing) is a follow-up story.
-        } label: {
+        Button(action: handleSignInTap) {
             Text("Sign in")
                 .font(.headline)
                 .foregroundColor(Colors.surface)
@@ -165,6 +172,14 @@ struct LoginView: View {
         .background(Colors.navy)
         .cornerRadius(8)
         .accessibilityIdentifier("login.signIn")
+    }
+
+    /// The Sign in button's action, pulled out to a named method (rather
+    /// than an inline closure) so `LoginViewTests` can invoke exactly what
+    /// the button invokes without a view-inspection dependency this
+    /// project does not take.
+    func handleSignInTap() {
+        onSignIn()
     }
 
     private var footer: some View {

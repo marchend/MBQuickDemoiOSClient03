@@ -1,0 +1,63 @@
+import XCTest
+@testable import MBQuickDemoiOSClient03
+
+/// `RootView` is the composition-root fix for `MBQD3-22`: a plain switch
+/// on an in-memory `RootViewState` flag (not `@State`, not a
+/// `NavigationStack` push), so that tapping Sign in on `LoginView` makes
+/// `LandingView` — built from the in-memory §5.2 sample payload —
+/// actually reachable at runtime.
+///
+/// This project takes no snapshot/inspection dependency, so `body`'s
+/// opaque return type isn't directly observable. What IS observable is
+/// asserted here: `RootViewState.signIn()` flips the flag, and
+/// `RootView.destination(isSignedIn:)` — the pure function `body`
+/// switches over — returns `.login` / `.landing(sample)` for each value of
+/// that flag. `RootView` itself is never constructed: its `@StateObject`
+/// storage is only meaningful inside a live SwiftUI view graph.
+@MainActor
+final class RootViewTests: XCTestCase {
+    func test_rootViewState_startsSignedOut() {
+        let state = RootViewState()
+
+        XCTAssertFalse(state.isSignedIn)
+    }
+
+    func test_signIn_flipsIsSignedInToTrue() {
+        let state = RootViewState()
+
+        state.signIn()
+
+        XCTAssertTrue(state.isSignedIn)
+    }
+
+    /// `body` hands `LoginView(onSignIn:)` the root state's own
+    /// `signIn` — invoking the Sign in action through a `LoginView` built
+    /// the same way pins that a tap reaches that state and not some other
+    /// no-op.
+    func test_loginViewSignInTap_signsTheRootStateIn() {
+        let state = RootViewState()
+        let loginView = LoginView(onSignIn: state.signIn)
+
+        loginView.handleSignInTap()
+
+        XCTAssertTrue(state.isSignedIn)
+    }
+
+    func test_destination_whenSignedOut_isLogin() {
+        guard case .login = RootView.destination(isSignedIn: false) else {
+            return XCTFail("Expected .login while signed out")
+        }
+    }
+
+    func test_destination_whenSignedIn_isLandingBuiltFromTheSampleData() {
+        guard case .landing(let content) = RootView.destination(isSignedIn: true) else {
+            return XCTFail("Expected .landing once signed in")
+        }
+
+        // Compared field-by-field since `LandingContent` carries no
+        // `Equatable` conformance.
+        XCTAssertEqual(content.customer, LandingSampleData.sample.customer)
+        XCTAssertEqual(content.accounts, LandingSampleData.sample.accounts)
+        XCTAssertEqual(content.transactions, LandingSampleData.sample.transactions)
+    }
+}

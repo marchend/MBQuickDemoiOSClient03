@@ -9,7 +9,8 @@ final class MBQuickDemoiOSClient03Tests: XCTestCase {
     /// The placeholder `RootView()` this used to pin was removed by
     /// MBQD3-6, which replaced it with the real `LoginView()` as the
     /// app's launch screen — see `LoginViewModelTests` for the Login
-    /// screen's own tests.
+    /// screen's own tests. MBQD3-22 reintroduced a `RootView`, this time
+    /// as the real Login/Landing switch — see `RootViewTests`.
     @MainActor
     func test_loginView_initializes() {
         _ = LoginView()

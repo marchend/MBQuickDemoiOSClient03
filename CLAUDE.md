@@ -41,7 +41,9 @@ Config/
   Debug.xcconfig             # BASE_URL per configuration (implemented)
   Release.xcconfig           # BASE_URL per configuration (implemented)
 Sources/App/
-  AcmeBankApp.swift           # @main — WindowGroup { LoginView() } (implemented)
+  AcmeBankApp.swift           # @main — WindowGroup { RootView() } (implemented)
+  RootView.swift               # Login/Landing switch on a @StateObject
+                               # RootViewState flag; no auth (implemented)
   Info.plist                  # API_BASE_URL ($(BASE_URL)), ATS exception,
                                # portrait-only orientation (implemented)
   PrivacyInfo.xcprivacy       # privacy manifest stub (implemented)
@@ -109,16 +111,21 @@ Tests/
   LandingViewTests.swift              # derived section/row-text + colour
                                       # assertions
                                       # (implemented)
-  Features/Login/                    # LoginViewModel toggle-state tests
+  Features/Login/                    # LoginViewModel + onSignIn-tap tests
                                       # (implemented)
+  RootViewTests.swift                 # RootViewState + destination(_:)
+                                      # switch tests (implemented)
 ```
 
 ## Planned architecture (from docs/bootstrap.md)
 
-- **App root** — launches directly into `LoginView` (implemented). Routing
-  to Landing based on `SessionStore` state is still future work; the
-  Landing screen itself exists (built from the in-memory
-  `LandingSampleData` sample) but is not yet wired into the app root.
+- **App root** — `RootView` switches between `LoginView` and `LandingView`
+  on a `@StateObject`-owned `RootViewState` flag (not `@State`): signed out shows `LoginView`, tapping Sign in
+  flips to `LandingView` built from the in-memory `LandingSampleData`
+  sample (implemented). This is a static reachability fix only — no
+  networking, no real Okta/OIDC auth, no `SessionStore` wiring; real
+  session-based routing (`GET /api/home`, token persistence) is still
+  future work.
 - **Design system** — `Colors.swift` is the only place colour literals
   live (navy/white/grey palette, one soft-green exception for a tick icon);
   `AcmeLogoView` / `OktaLogoView` are vector `Shape`s drawn in code, no
@@ -135,11 +142,12 @@ Tests/
   persistence (implemented; not yet wired into the Login screen or the app
   root).
 - **Features** — `LoginView`/`LoginViewModel` (implemented, static/cosmetic
-  only — no validation, no network, Sign in button is a no-op) and
-  `LandingView` (static layout driven by the in-memory §5.2 sample,
-  implemented). Loading real data into `LandingView` (`GET /api/home`,
-  session wiring, `Log out` behaviour) and wiring it into the app root are
-  both deferred — future PR.
+  — no validation, no network; the Sign in button invokes `onSignIn`,
+  which `RootView` wires to present `LandingView`) and `LandingView`
+  (static layout driven by the in-memory §5.2 sample, implemented and
+  reachable from the app root). Loading real data into `LandingView`
+  (`GET /api/home`, session wiring, `Log out` behaviour) is still
+  deferred — future PR.
 - **Formatting helpers** — fixed-locale `yyyy-MM-dd` date parsing is
   implemented both in `URLSessionBankService`'s decoder and in
   `Sources/Landing/Formatting/LandingDateFormatting.swift`; true minus
@@ -154,8 +162,9 @@ Tests/
 
 ## Deferred work
 
-- Session-based App-root routing between Login and Landing (the app
-  currently always shows `LoginView`).
+- Session-based App-root routing between Login and Landing driven by real
+  auth state (today `RootView` switches on a local, in-memory `RootViewState`
+  flag set by a static Sign in tap, tagged `SCAFFOLDING(MBQD3-9)` in source — no `SessionStore`/Okta/OIDC involved).
 - Loading real data into `LandingView` — `GET /api/home`, the loading
   spinner, the 401/retry paths, and what `Log out` actually does — the
   first call sites for `BankServiceProtocol`/`SessionStore` from a screen.
