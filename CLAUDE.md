@@ -41,9 +41,12 @@ Config/
   Debug.xcconfig             # BASE_URL per configuration (implemented)
   Release.xcconfig           # BASE_URL per configuration (implemented)
 Sources/App/
-  AcmeBankApp.swift           # @main — WindowGroup { RootView() } (implemented)
-  RootView.swift               # placeholder root screen, renders the design
-                               # system as a smoke check (implemented)
+  AcmeBankApp.swift           # @main — WindowGroup { LandingView(content:
+                               # LandingSampleData.sample) } (implemented)
+  RootView.swift               # SCAFFOLDING(MBQD3-6) — unreferenced now that
+                               # AcmeBankApp shows LandingView; the Login/
+                               # router story still owns deleting this file
+                               # + its pinning test
   Info.plist                  # API_BASE_URL ($(BASE_URL)), ATS exception,
                                # portrait-only orientation (implemented)
   PrivacyInfo.xcprivacy       # privacy manifest stub (implemented)
@@ -53,6 +56,22 @@ Sources/DesignSystem/
   AcmeLogoView.swift            # vector hexagon + "A" glyph (implemented)
   OktaLogoView.swift            # vector Okta mark, a stylised stand-in,
                                # not the brand asset (implemented)
+Sources/Landing/                # the Landing screen (static layout + §5.2
+                               # sample data; data-loading is a future PR)
+  Palette.swift                 # Landing-local semantic aliases over
+                               # Colors.swift — no new colour literals
+  Models/LandingModels.swift     # LandingCustomer/Account/Transaction/Content
+                               # — non-Decodable display model, distinct from
+                               # the Codable Generated/ contract types
+  SampleData/LandingSampleData.swift # §5.2 fixture, captured verbatim from
+                               # contracts/acme-mock-backend-api-v1.openapi.yaml
+  Formatting/                   # CurrencyFormatting, LandingDateFormatting,
+                               # AccountDisplay, InitialsFormatting — pure,
+                               # unit-tested functions, no view logic
+  LandingView.swift              # top-level screen (implemented)
+  Components/                   # BrandBarView, SignedInCardView,
+                               # AccountsSectionView, TransactionsSectionView,
+                               # LogOutBarView (implemented)
 Sources/Contract/
   JSONEncodable.swift         # hand-written stand-in for the ONE generator
                               # infrastructure symbol the models-only
@@ -83,18 +102,22 @@ Tests/
                                       # date-decoding + error-mapping tests
                                       # (implemented)
   Session/                           # SessionStore tests (implemented)
+  LandingFormattingTests.swift        # currency/date/account/initials
+                                      # formatting tests (implemented)
+  LandingViewTests.swift              # row-count + colour-only assertions
+                                      # (implemented)
 ```
 
 Planned (not yet present):
 ```
-Sources/Features/      Login/, Landing/ (views + view models)
+Sources/Features/Login/      LoginView/LoginViewModel
 ```
 
 ## Planned architecture (from docs/bootstrap.md)
 
 - **App root** — routes to Login or Landing based on `SessionStore` state
-  (deferred — future PR; currently shows `RootView`, a static placeholder
-  that renders the design system).
+  (deferred — future PR; currently always shows `LandingView` built from
+  the in-memory `LandingSampleData` sample, per the Landing-screen story).
 - **Design system** — `Colors.swift` is the only place colour literals
   live (navy/white/grey palette, one soft-green exception for a tick icon);
   `AcmeLogoView` / `OktaLogoView` are vector `Shape`s drawn in code, no
@@ -109,12 +132,15 @@ Sources/Features/      Login/, Landing/ (views + view models)
 - **Session** — `SessionStore`, an in-memory `@MainActor` observable holding
   token + first name; does not survive relaunch, no Keychain/UserDefaults
   persistence (implemented; not yet wired into the app root).
-- **Features** — `LoginView`/`LoginViewModel` and
-  `LandingView`/`LandingViewModel` (deferred — future PR).
+- **Features** — `LandingView` (static layout driven by the in-memory §5.2
+  sample, implemented); `LoginView`/`LoginViewModel` (deferred — future
+  PR). Loading real data into `LandingView` (`GET /api/home`, session
+  wiring, `Log out` behaviour) is also deferred — future PR.
 - **Formatting helpers** — fixed-locale `yyyy-MM-dd` date parsing is
-  implemented in `URLSessionBankService`'s decoder; true minus sign for
-  negative amounts and account subtitle mapping are still deferred —
-  future PR.
+  implemented both in `URLSessionBankService`'s decoder and in
+  `Sources/Landing/Formatting/LandingDateFormatting.swift`; true minus
+  sign for negative amounts (`CurrencyFormatting`) and account subtitle
+  mapping (`AccountDisplay`) are implemented there too.
 - **Contract** — the Mock Backend publishes `openapi.yaml`; generate types
   against it rather than hand-writing. The generated models under
   `Generated/acme-mock-backend-api-v1/` are committed AND compiled into the
@@ -124,11 +150,11 @@ Sources/Features/      Login/, Landing/ (views + view models)
 
 ## Deferred work
 
-- Login screen + view model, Landing screen + view model — the first call
-  sites for `BankServiceProtocol`/`SessionStore`; the app root still shows
-  the static `RootView` placeholder.
-- Date/amount formatting helpers (beyond `postedDate` decoding, which is
-  implemented), account subtitle mapping.
+- Login screen + view model; session-based App-root routing between Login
+  and Landing (the app currently always shows `LandingView`).
+- Loading real data into `LandingView` — `GET /api/home`, the loading
+  spinner, the 401/retry paths, and what `Log out` actually does — the
+  first call sites for `BankServiceProtocol`/`SessionStore` from a screen.
 - Stubbed-service view-model tests; the brief's §7 "exercised against the
   live Mock Backend with screenshots" verification process.
 - Everything in the brief's §9 explicit deferred list: real Okta/OIDC, JWTs,
