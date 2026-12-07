@@ -70,6 +70,11 @@ struct RootView: View {
     var body: some View {
         switch Self.destination(isSignedIn: state.isSignedIn) {
         case .login:
+            // SCAFFOLDING(MBQD3-9): credential-free interim gate — any tap
+            // on Sign in, with empty username/password, presents sample
+            // customer identity, account numbers and balances, in Release
+            // as well as Debug. Replace this local flag with
+            // SessionStore-driven routing; no real auth until then.
             LoginView(onSignIn: state.signIn)
         case .landing(let content):
             LandingView(content: content)

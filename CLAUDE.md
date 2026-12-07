@@ -164,7 +164,7 @@ Tests/
 
 - Session-based App-root routing between Login and Landing driven by real
   auth state (today `RootView` switches on a local, in-memory `RootViewState`
-  flag set by a static Sign in tap — no `SessionStore`/Okta/OIDC involved).
+  flag set by a static Sign in tap, tagged `SCAFFOLDING(MBQD3-9)` in source — no `SessionStore`/Okta/OIDC involved).
 - Loading real data into `LandingView` — `GET /api/home`, the loading
   spinner, the 401/retry paths, and what `Log out` actually does — the
   first call sites for `BankServiceProtocol`/`SessionStore` from a screen.
