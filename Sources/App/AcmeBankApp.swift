@@ -1,18 +1,17 @@
 import SwiftUI
 
-/// `MBQD3-6` entry point: the app launches directly into the static Login
-/// screen (docs/bootstrap.md §4.1). `MBQD3-8` adds the Landing screen
-/// (built from the in-memory §5.2 sample payload, `LandingSampleData`) but
-/// does not change what the app shows on launch. Routing between Login and
-/// Landing based on `SessionStore` state is still future work — this PR
-/// only wires the presentational Login screen as what the app actually
-/// shows on launch, replacing the bootstrap `RootView` placeholder it used
-/// to show.
+/// `MBQD3-22` entry point: the app launches into `RootView`, a minimal
+/// static switch between the Login and Landing screens (no networking, no
+/// real auth — see `RootView` for the full rationale). This is the fix for
+/// the composition-root defect `MBQD3-22` exists to close: `LandingView`
+/// (built in `MBQD3-8`) was fully implemented and tested but unreachable
+/// because this file pinned `LoginView()` directly with no way to ever
+/// present it.
 @main
 struct AcmeBankApp: App {
     var body: some Scene {
         WindowGroup {
-            LoginView()
+            RootView()
         }
     }
 }
