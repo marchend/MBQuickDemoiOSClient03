@@ -42,11 +42,10 @@ Config/
   Release.xcconfig           # BASE_URL per configuration (implemented)
 Sources/App/
   AcmeBankApp.swift           # @main — WindowGroup { LandingView(content:
-                               # LandingSampleData.sample) } (implemented)
-  RootView.swift               # SCAFFOLDING(MBQD3-6) — unreferenced now that
-                               # AcmeBankApp shows LandingView; the Login/
-                               # router story still owns deleting this file
-                               # + its pinning test
+                               # LandingSampleData.sample) }; the sample-data
+                               # argument is tagged
+                               # SCAFFOLDING(LANDING-DATA-LOADING) and leaves
+                               # with the data-loading story (implemented)
   Info.plist                  # API_BASE_URL ($(BASE_URL)), ATS exception,
                                # portrait-only orientation (implemented)
   PrivacyInfo.xcprivacy       # privacy manifest stub (implemented)
@@ -93,7 +92,6 @@ Sources/Session/
   SessionStore.swift          # @MainActor in-memory token + first name,
                               # no Keychain/UserDefaults (implemented)
 Tests/
-  MBQuickDemoiOSClient03Tests.swift  # smoke test (implemented)
   ConfigurationTests.swift           # BASE_URL -> API_BASE_URL chain (implemented)
   ContractModelsTests.swift          # generated types compile + round-trip
                                      # (implemented)
