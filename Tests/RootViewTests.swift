@@ -1,58 +1,63 @@
 import XCTest
 @testable import MBQuickDemoiOSClient03
 
-/// `RootView` is the composition-root fix for `MBQD3-22`: a plain
-/// `if/else` switch on local `@State`, not a `NavigationStack`/push, so
-/// that tapping Sign in on `LoginView` makes `LandingView` (built from the
-/// in-memory §5.2 sample payload) actually reachable at runtime.
+/// `RootView` is the composition-root fix for `MBQD3-22`: a plain switch
+/// on an in-memory `RootViewState` flag (not `@State`, not a
+/// `NavigationStack` push), so that tapping Sign in on `LoginView` makes
+/// `LandingView` — built from the in-memory §5.2 sample payload —
+/// actually reachable at runtime.
 ///
-/// Like `LandingViewTests`, this project takes no snapshot/inspection
-/// dependency, so `body`'s opaque return type isn't directly observable
-/// here. What IS observable and is what `body` branches on: `isSignedIn`
-/// starts `false` (renders `LoginView`), and `signIn()` — the exact method
-/// `body` hands to `LoginView(onSignIn:)` — flips it to `true` (renders
-/// `LandingView(content: LandingSampleData.sample)`).
+/// This project takes no snapshot/inspection dependency, so `body`'s
+/// opaque return type isn't directly observable. What IS observable is
+/// asserted here: `RootViewState.signIn()` flips the flag, and
+/// `RootView.destination(isSignedIn:)` — the pure function `body`
+/// switches over — returns `.login` / `.landing(sample)` for each value of
+/// that flag. `RootView` itself is never constructed: its `@StateObject`
+/// storage is only meaningful inside a live SwiftUI view graph.
 @MainActor
 final class RootViewTests: XCTestCase {
-    func test_rootView_startsSignedOut() {
-        let view = RootView()
+    func test_rootViewState_startsSignedOut() {
+        let state = RootViewState()
 
-        XCTAssertFalse(view.isSignedIn)
+        XCTAssertFalse(state.isSignedIn)
     }
 
     func test_signIn_flipsIsSignedInToTrue() {
-        let view = RootView()
+        let state = RootViewState()
 
-        view.signIn()
+        state.signIn()
 
-        XCTAssertTrue(view.isSignedIn)
+        XCTAssertTrue(state.isSignedIn)
     }
 
-    /// `LoginView`'s own `onSignIn` wiring is covered by
-    /// `Tests/Features/Login/LoginViewTests.swift`; this pins that
-    /// `RootView.body` hands `LoginView` its own `signIn()` (not some
-    /// other no-op), by invoking it through a freshly constructed
-    /// `LoginView` the same way `body` would.
-    func test_loginViewConstructedByRootView_invokesSignIn_onSignInCallback() {
-        let view = RootView()
-        let loginView = LoginView(onSignIn: view.signIn)
+    /// `body` hands `LoginView(onSignIn:)` the root state's own
+    /// `signIn` — invoking the Sign in action through a `LoginView` built
+    /// the same way pins that a tap reaches that state and not some other
+    /// no-op.
+    func test_loginViewSignInTap_signsTheRootStateIn() {
+        let state = RootViewState()
+        let loginView = LoginView(onSignIn: state.signIn)
 
-        loginView.onSignIn()
+        loginView.handleSignInTap()
 
-        XCTAssertTrue(view.isSignedIn)
+        XCTAssertTrue(state.isSignedIn)
     }
 
-    func test_landingContentShownAfterSignIn_isTheSampleData() {
-        let view = RootView()
-        view.signIn()
+    func test_destination_whenSignedOut_isLogin() {
+        guard case .login = RootView.destination(isSignedIn: false) else {
+            return XCTFail("Expected .login while signed out")
+        }
+    }
 
-        // What `body` renders once signed in: `LandingView(content:
-        // LandingSampleData.sample)`. Compared field-by-field since
-        // `LandingContent` carries no `Equatable` conformance.
-        let landing = LandingView(content: LandingSampleData.sample)
+    func test_destination_whenSignedIn_isLandingBuiltFromTheSampleData() {
+        guard case .landing(let content) = RootView.destination(isSignedIn: true) else {
+            return XCTFail("Expected .landing once signed in")
+        }
 
-        XCTAssertEqual(landing.content.customer, LandingSampleData.sample.customer)
-        XCTAssertEqual(landing.content.accounts, LandingSampleData.sample.accounts)
-        XCTAssertEqual(landing.content.transactions, LandingSampleData.sample.transactions)
+        // Compared field-by-field since `LandingContent` carries no
+        // `Equatable` conformance.
+        XCTAssertEqual(content.customer, LandingSampleData.sample.customer)
+        XCTAssertEqual(content.accounts, LandingSampleData.sample.accounts)
+        XCTAssertEqual(content.transactions, LandingSampleData.sample.transactions)
     }
 }

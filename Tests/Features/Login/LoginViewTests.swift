@@ -18,11 +18,20 @@ final class LoginViewTests: XCTestCase {
         XCTAssertEqual(callCount, 1)
     }
 
-    func test_onSignIn_defaultsToANoOp_soPlainLoginViewStillCompiles() {
-        // No closure supplied — must not crash, mirroring the `#Preview`
-        // and the `Tests/MBQuickDemoiOSClient03Tests.swift` smoke test.
+    /// Pins exactly what is observable and no more: with no closure
+    /// supplied, `onSignIn` defaults to a no-op, so tapping Sign in on a
+    /// bare `LoginView()` (as the `#Preview` and the
+    /// `Tests/MBQuickDemoiOSClient03Tests.swift` smoke test construct it)
+    /// returns normally instead of trapping on a missing handler. It does
+    /// NOT claim anything about what the default closure *does* — by
+    /// definition it has no observable effect.
+    func test_handleSignInTap_withTheDefaultOnSignIn_returnsWithoutTrapping() {
         let view = LoginView()
+        var tapReturned = false
 
         view.handleSignInTap()
+        tapReturned = true
+
+        XCTAssertTrue(tapReturned)
     }
 }

@@ -42,8 +42,8 @@ Config/
   Release.xcconfig           # BASE_URL per configuration (implemented)
 Sources/App/
   AcmeBankApp.swift           # @main — WindowGroup { RootView() } (implemented)
-  RootView.swift               # Login/Landing switch on local @State;
-                               # no networking, no real auth (implemented)
+  RootView.swift               # Login/Landing switch on a @StateObject
+                               # RootViewState flag; no auth (implemented)
   Info.plist                  # API_BASE_URL ($(BASE_URL)), ATS exception,
                                # portrait-only orientation (implemented)
   PrivacyInfo.xcprivacy       # privacy manifest stub (implemented)
@@ -113,14 +113,14 @@ Tests/
                                       # (implemented)
   Features/Login/                    # LoginViewModel + onSignIn-tap tests
                                       # (implemented)
-  RootViewTests.swift                 # Login/Landing @State switch tests
-                                      # (implemented)
+  RootViewTests.swift                 # RootViewState + destination(_:)
+                                      # switch tests (implemented)
 ```
 
 ## Planned architecture (from docs/bootstrap.md)
 
 - **App root** — `RootView` switches between `LoginView` and `LandingView`
-  on a local `@State` flag: signed out shows `LoginView`, tapping Sign in
+  on a `@StateObject`-owned `RootViewState` flag (not `@State`): signed out shows `LoginView`, tapping Sign in
   flips to `LandingView` built from the in-memory `LandingSampleData`
   sample (implemented). This is a static reachability fix only — no
   networking, no real Okta/OIDC auth, no `SessionStore` wiring; real
@@ -163,7 +163,7 @@ Tests/
 ## Deferred work
 
 - Session-based App-root routing between Login and Landing driven by real
-  auth state (today `RootView` switches on a local, in-memory `@State`
+  auth state (today `RootView` switches on a local, in-memory `RootViewState`
   flag set by a static Sign in tap — no `SessionStore`/Okta/OIDC involved).
 - Loading real data into `LandingView` — `GET /api/home`, the loading
   spinner, the 401/retry paths, and what `Log out` actually does — the
