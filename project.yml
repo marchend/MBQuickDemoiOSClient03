@@ -13,6 +13,8 @@ targets:
     sources:
       - Sources/App
       - Sources/DesignSystem
+      # Landing screen (model, formatting, sample data, view composition).
+      - Sources/Landing
       # Feature screens + view models (Login, Landing, ...).
       - Sources/Features
       # Hand-written stand-in for the single generator Infrastructure

@@ -51,6 +51,22 @@ Sources/DesignSystem/
   AcmeLogoView.swift            # vector hexagon + "A" glyph (implemented)
   OktaLogoView.swift            # vector Okta mark, a stylised stand-in,
                                # not the brand asset (implemented)
+Sources/Landing/                # the Landing screen (static layout + §5.2
+                               # sample data; data-loading is a future PR)
+  Palette.swift                 # Landing-local semantic aliases over
+                               # Colors.swift — no new colour literals
+  Models/LandingModels.swift     # LandingCustomer/Account/Transaction/Content
+                               # — non-Decodable display model, distinct from
+                               # the Codable Generated/ contract types
+  SampleData/LandingSampleData.swift # §5.2 fixture, captured verbatim from
+                               # contracts/acme-mock-backend-api-v1.openapi.yaml
+  Formatting/                   # CurrencyFormatting, LandingDateFormatting,
+                               # AccountDisplay, InitialsFormatting — pure,
+                               # unit-tested functions, no view logic
+  LandingView.swift              # top-level screen (implemented)
+  Components/                   # BrandBarView, SignedInCardView,
+                               # AccountsSectionView, TransactionsSectionView,
+                               # LogOutBarView (implemented)
 Sources/Contract/
   JSONEncodable.swift         # hand-written stand-in for the ONE generator
                               # infrastructure symbol the models-only
@@ -80,7 +96,6 @@ Sources/Features/Login/
   Components/BrowserChromeBar.swift  # decorative, non-interactive
                                       # Okta-branded chrome strip (implemented)
 Tests/
-  MBQuickDemoiOSClient03Tests.swift  # smoke test (implemented)
   ConfigurationTests.swift           # BASE_URL -> API_BASE_URL chain (implemented)
   ContractModelsTests.swift          # generated types compile + round-trip
                                      # (implemented)
@@ -89,6 +104,11 @@ Tests/
                                       # date-decoding + error-mapping tests
                                       # (implemented)
   Session/                           # SessionStore tests (implemented)
+  LandingFormattingTests.swift        # currency/date/account/initials
+                                      # formatting tests (implemented)
+  LandingViewTests.swift              # derived section/row-text + colour
+                                      # assertions
+                                      # (implemented)
   Features/Login/                    # LoginViewModel toggle-state tests
                                       # (implemented)
 ```
@@ -96,7 +116,9 @@ Tests/
 ## Planned architecture (from docs/bootstrap.md)
 
 - **App root** — launches directly into `LoginView` (implemented). Routing
-  to Landing based on `SessionStore` state is still future work.
+  to Landing based on `SessionStore` state is still future work; the
+  Landing screen itself exists (built from the in-memory
+  `LandingSampleData` sample) but is not yet wired into the app root.
 - **Design system** — `Colors.swift` is the only place colour literals
   live (navy/white/grey palette, one soft-green exception for a tick icon);
   `AcmeLogoView` / `OktaLogoView` are vector `Shape`s drawn in code, no
@@ -110,14 +132,19 @@ Tests/
   story that wires Login's Sign in button to it).
 - **Session** — `SessionStore`, an in-memory `@MainActor` observable holding
   token + first name; does not survive relaunch, no Keychain/UserDefaults
-  persistence (implemented; not yet wired into the Login screen).
+  persistence (implemented; not yet wired into the Login screen or the app
+  root).
 - **Features** — `LoginView`/`LoginViewModel` (implemented, static/cosmetic
   only — no validation, no network, Sign in button is a no-op) and
-  `LandingView`/`LandingViewModel` (deferred — future PR).
+  `LandingView` (static layout driven by the in-memory §5.2 sample,
+  implemented). Loading real data into `LandingView` (`GET /api/home`,
+  session wiring, `Log out` behaviour) and wiring it into the app root are
+  both deferred — future PR.
 - **Formatting helpers** — fixed-locale `yyyy-MM-dd` date parsing is
-  implemented in `URLSessionBankService`'s decoder; true minus sign for
-  negative amounts and account subtitle mapping are still deferred —
-  future PR.
+  implemented both in `URLSessionBankService`'s decoder and in
+  `Sources/Landing/Formatting/LandingDateFormatting.swift`; true minus
+  sign for negative amounts (`CurrencyFormatting`) and account subtitle
+  mapping (`AccountDisplay`) are implemented there too.
 - **Contract** — the Mock Backend publishes `openapi.yaml`; generate types
   against it rather than hand-writing. The generated models under
   `Generated/acme-mock-backend-api-v1/` are committed AND compiled into the
@@ -127,12 +154,14 @@ Tests/
 
 ## Deferred work
 
-- Landing screen + view model — the first call site for `GET /api/home`.
+- Session-based App-root routing between Login and Landing (the app
+  currently always shows `LoginView`).
+- Loading real data into `LandingView` — `GET /api/home`, the loading
+  spinner, the 401/retry paths, and what `Log out` actually does — the
+  first call sites for `BankServiceProtocol`/`SessionStore` from a screen.
 - Login behaviour: validation, the disabled-button hint, a spinner, inline
   error states, and actually calling `BankServiceProtocol`/`SessionStore`
   from the Sign in button (today a no-op) — a follow-up story.
-- Date/amount formatting helpers (beyond `postedDate` decoding, which is
-  implemented), account subtitle mapping.
 - Stubbed-service view-model tests; the brief's §7 "exercised against the
   live Mock Backend with screenshots" verification process.
 - Everything in the brief's §9 explicit deferred list: real Okta/OIDC, JWTs,
