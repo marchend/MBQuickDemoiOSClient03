@@ -43,15 +43,21 @@ struct LandingAccount: Identifiable, Hashable {
 }
 
 /// Matches the wire shape of one entry in `GET /api/home`'s
-/// `recentTransactions` array. `postedDate` stays the wire's date-only
-/// `yyyy-MM-dd` string — `LandingDateFormatting` parses and formats it
-/// with a fixed locale/time zone so the displayed day never shifts with
-/// the device's.
+/// `recentTransactions` array. `postedDate` is a `Date`, matching what
+/// the decoder already produces (`Generated/…/Models/Transaction`
+/// declares `postedDate: Date?`, parsed by `URLSessionBankService`'s
+/// fixed-locale/UTC `DateFormatter`): the data-loading story's
+/// `ApiHomeGet200Response` → `LandingContent` mapper hands that `Date`
+/// straight across, with no `Date` → `String` → `Date` round-trip
+/// through a second formatter to shift the calendar day.
+/// `LandingDateFormatting.formatDisplayDate(_:)` renders it with a fixed
+/// locale/UTC time zone so the displayed day never shifts with the
+/// device's.
 struct LandingTransaction: Identifiable, Hashable {
     let id: String
     let description: String
     let amount: Double
-    let postedDate: String
+    let postedDate: Date
 }
 
 /// Everything the Landing screen renders, in exactly the order the

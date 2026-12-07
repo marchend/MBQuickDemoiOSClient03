@@ -88,6 +88,47 @@ final class LandingFormattingTests: XCTestCase {
         XCTAssertEqual(LandingDateFormatting.formatDisplayDate(fromWireDate: "2024-05-20"), "May 20, 2024")
     }
 
+    // MARK: - LandingDateFormatting: the `Date` primitive (the seam the
+    // data-loading story's mapper calls, holding a decoded `Date`)
+
+    func test_formatDisplayDate_fromADate_rendersTheSameDayAsTheWireString() {
+        let posted = LandingDateFormatting.date(fromWireDate: "2024-05-20")
+
+        XCTAssertNotNil(posted)
+        XCTAssertEqual(LandingDateFormatting.formatDisplayDate(posted!), "May 20, 2024")
+    }
+
+    /// The `Date` overload must be time-zone-proof on its own — the
+    /// mapper calls it directly, so its day cannot depend on the wire
+    /// wrapper having been used.
+    func test_formatDisplayDate_fromADate_isUnaffectedByDeviceTimeZone() {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        // Midnight UTC on 2024-05-20, as `URLSessionBankService`'s
+        // decoder produces it from the same wire value.
+        let posted = Date(timeIntervalSince1970: 1_716_163_200)
+
+        NSTimeZone.default = TimeZone(secondsFromGMT: 13 * 3600)!
+        XCTAssertEqual(LandingDateFormatting.formatDisplayDate(posted), "May 20, 2024")
+
+        NSTimeZone.default = TimeZone(secondsFromGMT: -8 * 3600)!
+        XCTAssertEqual(LandingDateFormatting.formatDisplayDate(posted), "May 20, 2024")
+    }
+
+    func test_dateFromWireDate_returnsNilForAMalformedValue_soCallersChooseHowToDegrade() {
+        XCTAssertNil(LandingDateFormatting.date(fromWireDate: "20 May 2024"))
+        XCTAssertEqual(LandingDateFormatting.formatDisplayDate(fromWireDate: "20 May 2024"), "20 May 2024")
+    }
+
+    /// Round-trip-free path: the model carries a `Date`, and rendering it
+    /// yields the §5.2 figure.
+    func test_sampleTransactionDates_renderTheSectionFiveTwoDays() {
+        XCTAssertEqual(
+            LandingSampleData.sample.transactions.map { LandingDateFormatting.formatDisplayDate($0.postedDate) },
+            ["May 20, 2024", "May 17, 2024", "May 15, 2024", "May 14, 2024", "May 10, 2024"]
+        )
+    }
+
     // MARK: - AccountDisplay (story AC 3)
 
     func test_typeLabel_mapsEveryRawWireType() {

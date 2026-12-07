@@ -102,7 +102,8 @@ Tests/
   Session/                           # SessionStore tests (implemented)
   LandingFormattingTests.swift        # currency/date/account/initials
                                       # formatting tests (implemented)
-  LandingViewTests.swift              # row-count + colour-only assertions
+  LandingViewTests.swift              # derived section/row-text + colour
+                                      # assertions
                                       # (implemented)
 ```
 

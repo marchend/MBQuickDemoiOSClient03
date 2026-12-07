@@ -6,44 +6,106 @@ import XCTest
 /// View-composition tests for the Landing screen (story MBQD3-8).
 ///
 /// This project takes no UI-testing/snapshot-testing dependency (no
-/// third-party packages at all, per docs/bootstrap.md), so these tests
-/// verify composition at the level that's actually available without one:
-/// constructing each view with the §5.2 sample content and reading back
-/// its stored, non-private properties — proving the full account/
-/// transaction arrays reach each section (row counts) and that every
-/// amount routes through the one colour function the "never coloured"
-/// rule depends on.
+/// third-party packages at all, per docs/bootstrap.md), so `body` itself
+/// is not observable here. What these tests assert instead is the
+/// DERIVED input of each part of the screen: the section values
+/// `LandingView.body` constructs (`accountsSection` /
+/// `transactionsSection` / `signedInCard`) and the per-row strings those
+/// sections render (`AccountRowText` / `TransactionRowText`). That is a
+/// real constraint — truncating or reordering what reaches a section
+/// means editing one of those properties, and these tests go red — and
+/// it is deliberately NOT a claim that the pixels are right.
+///
+/// Known limit: nothing here can prove `body` draws the rows it derived
+/// (e.g. a `ForEach` replaced with a hard-coded subset inside the
+/// section's `body`). That gap needs a snapshot/inspection dependency.
 final class LandingViewTests: XCTestCase {
-    // MARK: - Row counts (story AC 9: all four accounts, five transactions)
+    // MARK: - What each section is handed (story AC 9: all four accounts,
+    // five transactions — asserted on the section the body renders, not
+    // on the content array the view stores)
 
-    func test_landingView_wiresTheFullSampleContentThrough() {
+    func test_landingView_handsEveryAccountToTheAccountsSection_inServiceOrder() {
         let view = LandingView(content: LandingSampleData.sample)
 
-        XCTAssertEqual(view.content.accounts.count, 4)
-        XCTAssertEqual(view.content.transactions.count, 5)
-    }
-
-    func test_accountsSectionView_rendersAllFourAccountsInServiceOrder() {
-        let view = AccountsSectionView(accounts: LandingSampleData.sample.accounts)
-
-        XCTAssertEqual(view.accounts.count, 4)
-        XCTAssertEqual(view.accounts.map(\.id), ["acct-11", "acct-12", "acct-13", "acct-14"])
-    }
-
-    func test_transactionsSectionView_rendersAllFiveTransactionsInServiceOrder() {
-        let view = TransactionsSectionView(transactions: LandingSampleData.sample.transactions)
-
-        XCTAssertEqual(view.transactions.count, 5)
         XCTAssertEqual(
-            view.transactions.map(\.id),
+            view.accountsSection.rows.map(\.id),
+            ["acct-11", "acct-12", "acct-13", "acct-14"]
+        )
+    }
+
+    func test_landingView_handsEveryTransactionToTheTransactionsSection_inServiceOrder() {
+        let view = LandingView(content: LandingSampleData.sample)
+
+        XCTAssertEqual(
+            view.transactionsSection.rows.map(\.id),
             ["txn-105", "txn-104", "txn-103", "txn-102", "txn-101"]
         )
     }
 
-    func test_signedInCardView_carriesTheSampleCustomer_notAHardCodedOne() {
-        let view = SignedInCardView(customer: LandingSampleData.sample.customer)
+    // MARK: - The strings each row actually renders
 
-        XCTAssertEqual(view.customer, LandingSampleData.sample.customer)
+    func test_accountsSection_derivesEveryRowTitleAndBalance_fromTheModel() {
+        let rows = AccountsSectionView(accounts: LandingSampleData.sample.accounts).rows
+
+        XCTAssertEqual(
+            rows.map(\.title),
+            [
+                "Chequing \u{00B7} \u{2022}\u{2022}\u{2022}\u{2022} 3310",
+                "Savings \u{00B7} \u{2022}\u{2022}\u{2022}\u{2022} 7765",
+                "Credit Card \u{00B7} \u{2022}\u{2022}\u{2022}\u{2022} 4490",
+                "Investment \u{00B7} \u{2022}\u{2022}\u{2022}\u{2022} 8821"
+            ]
+        )
+        XCTAssertEqual(
+            rows.map(\.balance),
+            ["$1,542.88", "$6,120.00", "\u{2212}$243.10", "$23,410.55"]
+        )
+        XCTAssertEqual(rows.map(\.caption), ["CAD", "CAD", "$4,756.90 available", "CAD"])
+    }
+
+    func test_transactionsSection_derivesEveryRowDescriptionDateAndAmount_fromTheModel() {
+        let rows = TransactionsSectionView(transactions: LandingSampleData.sample.transactions).rows
+
+        XCTAssertEqual(
+            rows.map(\.description),
+            ["Toronto Hydro", "Payroll - Acme Corp", "Loblaws", "Tim Hortons", "Transfer to Savings"]
+        )
+        XCTAssertEqual(
+            rows.map(\.postedDate),
+            ["May 20, 2024", "May 17, 2024", "May 15, 2024", "May 14, 2024", "May 10, 2024"]
+        )
+        XCTAssertEqual(
+            rows.map(\.amount),
+            [
+                "\u{2212}$148.22",
+                "+$2,750.00",
+                "\u{2212}$86.43",
+                "\u{2212}$4.75",
+                "\u{2212}$500.00"
+            ]
+        )
+    }
+
+    func test_signedInCardView_derivesItsCopyFromTheCustomer_notAHardCodedOne() {
+        let card = LandingView(content: LandingSampleData.sample).signedInCard
+
+        XCTAssertEqual(card.initials, "BO")
+        XCTAssertEqual(card.fullName, "Bankuser One")
+        XCTAssertEqual(card.authenticationPillText, "Authenticated via Okta \u{00B7} Customer cust-1002")
+
+        // Same view, a different customer: every string must move with it.
+        let other = SignedInCardView(
+            customer: LandingCustomer(
+                customerId: "cust-9999",
+                firstName: "Zara",
+                lastName: "Quinn",
+                phone: "+1-416-555-0100",
+                authProvider: "Okta"
+            )
+        )
+        XCTAssertEqual(other.initials, "ZQ")
+        XCTAssertEqual(other.fullName, "Zara Quinn")
+        XCTAssertEqual(other.authenticationPillText, "Authenticated via Okta \u{00B7} Customer cust-9999")
     }
 
     // MARK: - Colour-only usage on amounts (story AC 7)

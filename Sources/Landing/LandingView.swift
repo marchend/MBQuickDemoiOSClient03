@@ -13,6 +13,25 @@ import SwiftUI
 struct LandingView: View {
     let content: LandingContent
 
+    /// The three content sections the body renders, constructed here
+    /// rather than inline in `body`. That is deliberate: `body` is not
+    /// observable without a snapshot/inspection dependency (which this
+    /// project does not take), so these are the only place a test can
+    /// see what each section is HANDED. Truncating or reordering what
+    /// reaches a section means editing one of these three properties,
+    /// and `LandingViewTests` asserts on them.
+    var signedInCard: SignedInCardView {
+        SignedInCardView(customer: content.customer)
+    }
+
+    var accountsSection: AccountsSectionView {
+        AccountsSectionView(accounts: content.accounts)
+    }
+
+    var transactionsSection: TransactionsSectionView {
+        TransactionsSectionView(transactions: content.transactions)
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
@@ -30,12 +49,12 @@ struct LandingView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
 
-                SignedInCardView(customer: content.customer)
+                signedInCard
                     .padding(.top, 20)
 
-                AccountsSectionView(accounts: content.accounts)
+                accountsSection
 
-                TransactionsSectionView(transactions: content.transactions)
+                transactionsSection
             }
         }
         .background(Palette.background.ignoresSafeArea())

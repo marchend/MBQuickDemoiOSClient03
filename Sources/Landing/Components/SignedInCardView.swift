@@ -7,12 +7,19 @@ import SwiftUI
 struct SignedInCardView: View {
     let customer: LandingCustomer
 
-    private var initials: String {
+    /// The card's three derived strings. Non-private so tests can assert
+    /// on what the card DISPLAYS (initials, name, pill copy) rather than
+    /// reading back the `customer` they just passed in.
+    var initials: String {
         InitialsFormatting.initials(firstName: customer.firstName, lastName: customer.lastName)
     }
 
-    private var fullName: String {
+    var fullName: String {
         "\(customer.firstName) \(customer.lastName)"
+    }
+
+    var authenticationPillText: String {
+        "Authenticated via Okta \u{00B7} Customer \(customer.customerId)"
     }
 
     var body: some View {
@@ -42,7 +49,7 @@ struct SignedInCardView: View {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundColor(Palette.tickGreen)
-                Text("Authenticated via Okta \u{00B7} Customer \(customer.customerId)")
+                Text(authenticationPillText)
                     .font(.footnote)
                     .foregroundColor(Palette.surface)
             }
