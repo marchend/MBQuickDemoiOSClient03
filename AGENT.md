@@ -41,9 +41,7 @@ Config/
   Debug.xcconfig             # BASE_URL per configuration (implemented)
   Release.xcconfig           # BASE_URL per configuration (implemented)
 Sources/App/
-  AcmeBankApp.swift           # @main — WindowGroup { RootView() } (implemented)
-  RootView.swift               # placeholder root screen, renders the design
-                               # system as a smoke check (implemented)
+  AcmeBankApp.swift           # @main — WindowGroup { LoginView() } (implemented)
   Info.plist                  # API_BASE_URL ($(BASE_URL)), ATS exception,
                                # portrait-only orientation (implemented)
   PrivacyInfo.xcprivacy       # privacy manifest stub (implemented)
@@ -73,6 +71,14 @@ Sources/Networking/
 Sources/Session/
   SessionStore.swift          # @MainActor in-memory token + first name,
                               # no Keychain/UserDefaults (implemented)
+Sources/Features/Login/
+  LoginView.swift              # static Login screen per bootstrap.md §4.1
+                               # (implemented)
+  LoginViewModel.swift         # cosmetic view-state only: username,
+                               # password, mask-reveal, keep-signed-in
+                               # toggle; no submit/validation (implemented)
+  Components/BrowserChromeBar.swift  # decorative, non-interactive
+                                      # Okta-branded chrome strip (implemented)
 Tests/
   MBQuickDemoiOSClient03Tests.swift  # smoke test (implemented)
   ConfigurationTests.swift           # BASE_URL -> API_BASE_URL chain (implemented)
@@ -83,18 +89,14 @@ Tests/
                                       # date-decoding + error-mapping tests
                                       # (implemented)
   Session/                           # SessionStore tests (implemented)
-```
-
-Planned (not yet present):
-```
-Sources/Features/      Login/, Landing/ (views + view models)
+  Features/Login/                    # LoginViewModel toggle-state tests
+                                      # (implemented)
 ```
 
 ## Planned architecture (from docs/bootstrap.md)
 
-- **App root** — routes to Login or Landing based on `SessionStore` state
-  (deferred — future PR; currently shows `RootView`, a static placeholder
-  that renders the design system).
+- **App root** — launches directly into `LoginView` (implemented). Routing
+  to Landing based on `SessionStore` state is still future work.
 - **Design system** — `Colors.swift` is the only place colour literals
   live (navy/white/grey palette, one soft-green exception for a tick icon);
   `AcmeLogoView` / `OktaLogoView` are vector `Shape`s drawn in code, no
@@ -104,12 +106,13 @@ Sources/Features/      Login/, Landing/ (views + view models)
   an ATS exception for local plaintext HTTP (implemented). The networking
   code that reads it — `BankServiceProtocol` + `URLSessionBankService`
   implementation calling `POST /api/login` and `GET /api/home` against the
-  Mock Backend — is implemented (no screen calls it yet; that's the
-  Login/Landing PRs).
+  Mock Backend — is implemented (no screen calls it yet; that's a follow-up
+  story that wires Login's Sign in button to it).
 - **Session** — `SessionStore`, an in-memory `@MainActor` observable holding
   token + first name; does not survive relaunch, no Keychain/UserDefaults
-  persistence (implemented; not yet wired into the app root).
-- **Features** — `LoginView`/`LoginViewModel` and
+  persistence (implemented; not yet wired into the Login screen).
+- **Features** — `LoginView`/`LoginViewModel` (implemented, static/cosmetic
+  only — no validation, no network, Sign in button is a no-op) and
   `LandingView`/`LandingViewModel` (deferred — future PR).
 - **Formatting helpers** — fixed-locale `yyyy-MM-dd` date parsing is
   implemented in `URLSessionBankService`'s decoder; true minus sign for
@@ -124,9 +127,10 @@ Sources/Features/      Login/, Landing/ (views + view models)
 
 ## Deferred work
 
-- Login screen + view model, Landing screen + view model — the first call
-  sites for `BankServiceProtocol`/`SessionStore`; the app root still shows
-  the static `RootView` placeholder.
+- Landing screen + view model — the first call site for `GET /api/home`.
+- Login behaviour: validation, the disabled-button hint, a spinner, inline
+  error states, and actually calling `BankServiceProtocol`/`SessionStore`
+  from the Sign in button (today a no-op) — a follow-up story.
 - Date/amount formatting helpers (beyond `postedDate` decoding, which is
   implemented), account subtitle mapping.
 - Stubbed-service view-model tests; the brief's §7 "exercised against the

@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// Bootstrap entry point. The real app will root to Login or Landing based
-/// on session state (see docs/bootstrap.md) — that routing is future work.
-/// For now this shows `RootView`, a placeholder screen that exercises the
-/// design system (palette + vector logos), which is all this PR needs to
-/// prove the toolchain and design system work end-to-end.
+/// `MBQD3-6` entry point: the app launches directly into the static Login
+/// screen (docs/bootstrap.md §4.1). Routing to Landing based on
+/// `SessionStore` state is still future work — this PR only wires the
+/// presentational Login screen as what the app actually shows on launch,
+/// replacing the bootstrap `RootView` placeholder it used to show.
 @main
 struct AcmeBankApp: App {
     var body: some Scene {
         WindowGroup {
-            RootView()
+            LoginView()
         }
     }
 }
