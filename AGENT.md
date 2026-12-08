@@ -172,8 +172,8 @@ Tests/
 - Loading real data into `LandingView` — `GET /api/home`, the loading
   spinner, the 401/retry paths, and what `Log out` actually does — the
   first call sites for `BankServiceProtocol`/`SessionStore` from that screen.
-- The brief's §7 "exercised against the live Mock Backend with screenshots"
-  verification process for the Login screen.
+- The brief's §7 live run for Login: `POST /api/login` IS live on the Mock
+  Backend, but evidence is stubbed unit tests only — docs/verification-status.md.
 - Everything in the brief's §9 explicit deferred list: real Okta/OIDC, JWTs,
   refresh tokens, biometric sign-in, sign-up, password reset, profile
   editing, account/transaction detail, transfers, payments, pull-to-refresh,
