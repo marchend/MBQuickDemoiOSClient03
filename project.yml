@@ -28,7 +28,26 @@ targets:
       # The generated contract types are COMPILED, not just committed: a
       # tree nothing builds is dead weight CI proves nothing about, and the
       # next author's cheapest path becomes a hand-written shadow DTO.
-      - Generated/acme-mock-backend-api-v1/OpenAPIClient/Classes/OpenAPIs
+      #
+      # EXACTLY ONE generated tree may appear here: every tree declares the
+      # same public type names (ApiLoginPost200Response, Customer, Account,
+      # Transaction, ModelError) in this single module, so listing two would
+      # fail to build on duplicate declarations.
+      #
+      # `acme-bff-login-v1` is the published contract this app is pinned to
+      # (contracts/acme-bff-login-v1.openapi.yaml): login's token/customerId/
+      # firstName are `required`, Customer carries `phoneNumber`, Account
+      # carries `name`/`maskedNumber` and a `type` enum. It REPLACED
+      # `acme-mock-backend-api-v1`, whose models declared every field
+      # optional under names the wire does not send.
+      #
+      # The superseded tree still exists on disk: Generated/ is
+      # codegen-managed (each tree carries a .contractgen.json pinning its
+      # spec's sha) and is not hand-removable — retiring it is a codegen
+      # pipeline change, tracked by MBQD3-23. It is inert either way because
+      # it is not listed below and so is compiled by nothing. Do NOT add it
+      # back alongside the tree above.
+      - Generated/acme-bff-login-v1/OpenAPIClient/Classes/OpenAPIs
     # BASE_URL is defined per configuration in Config/*.xcconfig and read by
     # Info.plist as $(BASE_URL) — never hardcode a host in source.
     configFiles:

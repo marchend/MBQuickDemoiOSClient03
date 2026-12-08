@@ -3,7 +3,7 @@ import XCTest
 
 /// Formatting-correctness tests for the Landing screen (story MBQD3-8).
 /// Every assertion here is pinned to a figure from the §5.2 fixture in
-/// `contracts/acme-mock-backend-api-v1.openapi.yaml` (the same payload
+/// `contracts/acme-bff-login-v1.openapi.yaml` (the same payload
 /// `Tests/Networking/ContractFixtures.swift` decodes against, and what
 /// `LandingSampleData` renders) — these figures must not drift.
 final class LandingFormattingTests: XCTestCase {
@@ -153,7 +153,7 @@ final class LandingFormattingTests: XCTestCase {
 
     /// The other three accounts show their currency code. The §5.2
     /// fixture's currency is `CAD` (captured verbatim from
-    /// `contracts/acme-mock-backend-api-v1.openapi.yaml` — see also
+    /// `contracts/acme-bff-login-v1.openapi.yaml` — see also
     /// `Tests/Networking/ContractFixtures.swift`), so that is what this
     /// asserts: the caption reflects whatever the model carries, never a
     /// hard-coded currency string.

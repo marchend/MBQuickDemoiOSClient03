@@ -1,7 +1,7 @@
 import Foundation
 
 /// The brief's §5.2 fixture, captured verbatim from the `example:` block
-/// under `GET /api/home` in `contracts/acme-mock-backend-api-v1.openapi.yaml`
+/// under `GET /api/home` in `contracts/acme-bff-login-v1.openapi.yaml`
 /// — the SAME payload `Tests/Networking/ContractFixtures.swift` decodes
 /// against, so the Landing screen and the networking layer stay pinned to
 /// one source of truth. Figures must not drift (brief §3): this is what

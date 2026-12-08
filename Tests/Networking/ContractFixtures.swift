@@ -1,7 +1,7 @@
 import Foundation
 
 /// Payloads copied verbatim from the `example:` blocks in
-/// contracts/acme-mock-backend-api-v1.openapi.yaml — captured, never
+/// contracts/acme-bff-login-v1.openapi.yaml — captured, never
 /// invented. One home for them means a test proves something about the
 /// contract this app is actually pinned to, and a spec change has exactly
 /// one place to land.
@@ -20,39 +20,39 @@ enum ContractFixtures {
         "customerId": "cust-1002",
         "firstName": "Bankuser",
         "lastName": "One",
-        "phone": "+1-647-555-0198",
+        "phoneNumber": "+1-647-555-0198",
         "authProvider": "Okta"
       },
       "accounts": [
         {
           "accountId": "acct-11",
-          "nickname": "Everyday Chequing",
+          "name": "Everyday Chequing",
           "type": "CHEQUING",
-          "last4": "3310",
+          "maskedNumber": "3310",
           "balance": 1542.88,
           "currency": "CAD"
         },
         {
           "accountId": "acct-12",
-          "nickname": "Rainy Day Savings",
+          "name": "Rainy Day Savings",
           "type": "SAVINGS",
-          "last4": "7765",
+          "maskedNumber": "7765",
           "balance": 6120.00,
           "currency": "CAD"
         },
         {
           "accountId": "acct-13",
-          "nickname": "Cashback Mastercard",
+          "name": "Cashback Mastercard",
           "type": "CREDIT",
-          "last4": "4490",
+          "maskedNumber": "4490",
           "balance": -243.10,
           "availableCredit": 4756.90
         },
         {
           "accountId": "acct-14",
-          "nickname": "TFSA Investment",
+          "name": "TFSA Investment",
           "type": "INVESTMENT",
-          "last4": "8821",
+          "maskedNumber": "8821",
           "balance": 23410.55,
           "currency": "CAD"
         }

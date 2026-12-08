@@ -4,9 +4,11 @@ import XCTest
 /// Proves the generated contract tree is genuinely compiled and usable,
 /// not committed dead weight.
 ///
-/// `Generated/acme-mock-backend-api-v1/` is now in the app target's
-/// `sources` (see `project.yml`) and the `JSONEncodable` symbol its models
-/// conform to is supplied by `Sources/Contract/JSONEncodable.swift`. These
+/// `Generated/acme-bff-login-v1/` — the tree generated from the published
+/// `contracts/acme-bff-login-v1.openapi.yaml` — is the one in the app
+/// target's `sources` (see `project.yml`), and the `JSONEncodable` symbol
+/// its models conform to is supplied by
+/// `Sources/Contract/JSONEncodable.swift`. These
 /// tests reference the generated types directly, so if the tree ever stops
 /// compiling — or is dropped from the target again — this file fails to
 /// build instead of the suite staying green over unused files. That matters
@@ -19,15 +21,15 @@ final class ContractModelsTests: XCTestCase {
                 customerId: "c-1",
                 firstName: "Ada",
                 lastName: "Lovelace",
-                phone: "+44 20 7946 0000",
+                phoneNumber: "+44 20 7946 0000",
                 authProvider: "okta"
             ),
             accounts: [
                 Account(
                     accountId: "a-1",
-                    nickname: "Everyday",
-                    type: "current",
-                    last4: "4321",
+                    name: "Everyday",
+                    type: .chequing,
+                    maskedNumber: "4321",
                     balance: 1234.56,
                     currency: "GBP",
                     availableCredit: nil
@@ -65,6 +67,53 @@ final class ContractModelsTests: XCTestCase {
         XCTAssertEqual(decoded.token, "tok-123")
         XCTAssertEqual(decoded.customerId, "c-1")
         XCTAssertEqual(decoded.firstName, "Ada")
+    }
+
+    /// `token`/`customerId`/`firstName` are `required` in
+    /// `contracts/acme-bff-login-v1.openapi.yaml`, so the generated model
+    /// declares them non-optional and a 200 without a token fails HERE,
+    /// at the decode boundary — it can never reach `LoginViewModel` as a
+    /// `nil` to be guarded against. If the compiled tree ever regresses to
+    /// the all-optional shape, this test stops compiling or stops
+    /// throwing, which is exactly the signal we want.
+    func test_generatedLoginResponse_rejectsA200WithoutAToken() {
+        let payload = Data(#"{"customerId": "c-1", "firstName": "Ada"}"#.utf8)
+
+        XCTAssertThrowsError(
+            try JSONDecoder().decode(ApiLoginPost200Response.self, from: payload)
+        ) { error in
+            guard
+                let decodingError = error as? DecodingError,
+                case let .keyNotFound(key, _) = decodingError
+            else {
+                XCTFail("Expected DecodingError.keyNotFound, got \(error)")
+                return
+            }
+            XCTAssertEqual(key.stringValue, "token")
+        }
+    }
+
+    /// `Account.type` is an enum in the published contract, not a free
+    /// string — an unknown value is contract drift and must not decode.
+    func test_generatedAccountType_isAClosedEnum() throws {
+        let payload = Data(
+            """
+            {"accountId": "a-1", "name": "Everyday", "type": "CHEQUING", \
+            "maskedNumber": "4321", "balance": 1234.56, "currency": "CAD"}
+            """.utf8
+        )
+
+        let decoded = try JSONDecoder().decode(Account.self, from: payload)
+        XCTAssertEqual(decoded.type, .chequing)
+
+        let drifted = Data(
+            """
+            {"accountId": "a-1", "name": "Everyday", "type": "CHEQUING_PLUS", \
+            "maskedNumber": "4321", "balance": 1234.56, "currency": "CAD"}
+            """.utf8
+        )
+
+        XCTAssertThrowsError(try JSONDecoder().decode(Account.self, from: drifted))
     }
 
     /// The generated models declare `: Codable, JSONEncodable, Hashable`.

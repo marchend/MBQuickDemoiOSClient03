@@ -93,8 +93,8 @@ final class URLSessionBankService: BankServiceProtocol {
 
     /// A decode failure here is the highest-signal event this app can see:
     /// it means the Mock Backend's payload no longer matches
-    /// `Generated/acme-mock-backend-api-v1/`, i.e. contract drift — a field
-    /// gone `null`, a renamed key, or `postedDate` switching to full
+    /// `Generated/acme-bff-login-v1/`, i.e. contract drift — a required
+    /// field absent or gone `null`, a renamed key, or `postedDate` to full
     /// ISO-8601. `BankServiceError` stays the three-case enum
     /// docs/bootstrap.md pins, so rather than discard the `DecodingError`
     /// context (which names the exact field), it is rendered into
