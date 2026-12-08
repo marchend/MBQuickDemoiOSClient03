@@ -1,29 +1,41 @@
 import SwiftUI
 
-/// The static, presentational Login screen (docs/bootstrap.md §4.1): a
-/// decorative Okta-branded browser-chrome strip pinned to the top (the
-/// page scrolls *under* it, it does not scroll away), the Acme logo,
-/// title/subtitle, labelled Username and masked Password fields, a "Keep
-/// me signed in" checkbox, a full-width Sign in button, and a footer
-/// pinned to the bottom.
+/// The Login screen (docs/bootstrap.md §4.1, behaviour per the MBQD3-7
+/// brief): a decorative Okta-branded browser-chrome strip pinned to the
+/// top (the page scrolls *under* it, it does not scroll away), the Acme
+/// logo, title/subtitle, labelled Username and masked Password fields, a
+/// "Keep me signed in" checkbox, a full-width Sign in button, and a
+/// footer pinned to the bottom.
 ///
-/// Nothing here talks to Okta or validates input — the Sign in button is
-/// enabled and invokes `onSignIn` (wired by `RootView` to present the
-/// Landing screen), but performs no real authentication. Behaviour
-/// (disabled-button hint, spinner, inline errors, real auth) lands in a
-/// follow-up story.
+/// The Sign in button stays disabled and visibly dimmed until both
+/// fields are filled in, shows a spinner while `POST /api/login` is in
+/// flight, and renders `viewModel.displayMessage` under the password
+/// field — the validation hint or the current inline error, never both.
+/// `onSignIn` fires once `viewModel.didSignIn` flips true (a real,
+/// successful sign-in), not on every tap.
 struct LoginView: View {
-    @StateObject private var viewModel = LoginViewModel()
+    @StateObject private var viewModel: LoginViewModel
     @FocusState private var focusedField: Field?
 
-    /// Fires when the Sign in button is tapped. Defaults to a no-op so
+    /// Fires once sign-in has actually succeeded. Defaults to a no-op so
     /// the `#Preview` below and any direct `LoginView()` construction
     /// (e.g. `Tests/MBQuickDemoiOSClient03Tests.swift`) keep compiling
     /// unchanged. `RootView` is the only caller that supplies a real
-    /// closure (flips to the Landing screen) — no validation, no
-    /// network call, no loading/error state added here, per MBQD3-22's
-    /// explicit scope.
+    /// closure (flips to the Landing screen).
     var onSignIn: () -> Void = {}
+
+    // `viewModel` defaults to `nil` rather than directly to
+    // `LoginViewModel()`: default-argument expressions are resolved at
+    // the call site in a nonisolated context regardless of the
+    // initializer's own isolation, so a `@MainActor`-isolated default
+    // value is rejected there even though this whole initializer is
+    // `@MainActor`. The actual construction happens inside the init
+    // body instead, which genuinely runs on the main actor.
+    @MainActor
+    init(viewModel: LoginViewModel? = nil, onSignIn: @escaping () -> Void = {}) {
+        _viewModel = StateObject(wrappedValue: viewModel ?? LoginViewModel())
+        self.onSignIn = onSignIn
+    }
 
     private enum Field: Hashable {
         case username
@@ -51,6 +63,7 @@ struct LoginView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     usernameField
                     passwordField
+                    displayMessageView
                     keepSignedInRow
                 }
 
@@ -145,6 +158,23 @@ struct LoginView: View {
         }
     }
 
+    /// The single message slot under the password field: the validation
+    /// hint when exactly one field is filled in, the current inline
+    /// error otherwise — never both (`viewModel.displayMessage` is the
+    /// only source of truth for which one, if either, is showing).
+    /// Rendered in `textSecondary`, the app's non-destructive grey — this
+    /// palette has no red (see `Colors`), so a wrong-password message
+    /// reads as informational, not alarming.
+    @ViewBuilder
+    private var displayMessageView: some View {
+        if let message = viewModel.displayMessage {
+            Text(message)
+                .font(.footnote)
+                .foregroundColor(Colors.textSecondary)
+                .accessibilityIdentifier("login.message")
+        }
+    }
+
     private var keepSignedInRow: some View {
         Button {
             viewModel.toggleKeepSignedIn()
@@ -162,24 +192,55 @@ struct LoginView: View {
     }
 
     private var signInButton: some View {
-        Button(action: handleSignInTap) {
-            Text("Sign in")
-                .font(.headline)
-                .foregroundColor(Colors.surface)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
+        Button {
+            handleSignInTap()
+        } label: {
+            HStack(spacing: 8) {
+                if viewModel.isLoading {
+                    ProgressView()
+                        .tint(Colors.surface)
+                        .accessibilityIdentifier("login.signIn.spinner")
+                }
+                Text("Sign in")
+                    .font(.headline)
+                    .foregroundColor(Colors.surface)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
         }
         .background(Colors.navy)
+        // A single source of truth (`isSignInEnabled`) drives both the
+        // real `disabled` guard and the dimmed appearance, so the two
+        // can never drift out of sync with each other.
+        .opacity(viewModel.isSignInEnabled ? 1 : 0.5)
         .cornerRadius(8)
+        .disabled(!viewModel.isSignInEnabled)
         .accessibilityIdentifier("login.signIn")
     }
 
     /// The Sign in button's action, pulled out to a named method (rather
     /// than an inline closure) so `LoginViewTests` can invoke exactly what
     /// the button invokes without a view-inspection dependency this
-    /// project does not take.
-    func handleSignInTap() {
-        onSignIn()
+    /// project does not take. Returns the kicked-off `Task` so tests can
+    /// `await` its completion deterministically instead of racing a
+    /// fire-and-forget async call.
+    ///
+    /// `onSignIn` is invoked directly here, right after a successful
+    /// `signIn()`, rather than through a `.onChange(of: viewModel.didSignIn)`
+    /// in `body`: `body` is never evaluated unless this view is actually
+    /// installed into a live SwiftUI view graph, so a unit test that
+    /// constructs `LoginView` and calls `handleSignInTap()` directly (as
+    /// `LoginViewTests` and `RootViewTests` do) would never observe the
+    /// `onChange` firing. Calling it here means `onSignIn` fires exactly
+    /// once per successful sign-in regardless of whether `body` ever runs.
+    @discardableResult
+    func handleSignInTap() -> Task<Void, Never> {
+        Task {
+            await viewModel.signIn()
+            if viewModel.didSignIn {
+                onSignIn()
+            }
+        }
     }
 
     private var footer: some View {

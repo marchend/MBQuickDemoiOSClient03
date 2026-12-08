@@ -32,13 +32,25 @@ final class RootViewTests: XCTestCase {
 
     /// `body` hands `LoginView(onSignIn:)` the root state's own
     /// `signIn` — invoking the Sign in action through a `LoginView` built
-    /// the same way pins that a tap reaches that state and not some other
-    /// no-op.
-    func test_loginViewSignInTap_signsTheRootStateIn() {
+    /// the same way (with a stubbed service behind the view model) pins
+    /// that a real, successful sign-in reaches that state and not some
+    /// other no-op.
+    func test_loginViewSignInTap_signsTheRootStateIn() async {
         let state = RootViewState()
-        let loginView = LoginView(onSignIn: state.signIn)
+        let service = StubBankService(
+            signInResult: .success(
+                ApiLoginPost200Response(token: "mock-token-cust-1002", customerId: "c-1", firstName: "Ada")
+            )
+        )
+        let viewModel = LoginViewModel(
+            username: "bankuser.one@acmebank.com",
+            password: "Password123",
+            bankService: service,
+            sessionStore: SessionStore()
+        )
+        let loginView = LoginView(viewModel: viewModel, onSignIn: state.signIn)
 
-        loginView.handleSignInTap()
+        await loginView.handleSignInTap().value
 
         XCTAssertTrue(state.isSignedIn)
     }

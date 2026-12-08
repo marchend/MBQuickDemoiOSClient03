@@ -1,0 +1,238 @@
+openapi: 3.0.3
+info:
+  title: MBQuickDemoMockBackend03
+  description: >
+    Mock banking backend for the Acme Bank iOS demo app. Stands in for the
+    identity and banking tiers with fixture data for one hard-coded demo
+    customer. No real auth, no database.
+  version: 0.1.0
+  license:
+    name: UNLICENSED
+servers:
+  - url: http://localhost:3000
+paths:
+  /api/login:
+    post:
+      summary: Log in the demo customer
+      # Explicitly public: login is the endpoint that MINTS the bearer token,
+      # so it cannot require one. Declaring the empty list says that in the
+      # contract instead of leaving auth unstated.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+            example:
+              username: bankuser.one@acmebank.com
+              password: Password123
+      responses:
+        '200':
+          description: Login succeeded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, customerId, firstName]
+                properties:
+                  token:
+                    type: string
+                  customerId:
+                    type: string
+                  firstName:
+                    type: string
+              example:
+                token: mock-token-cust-1002
+                customerId: cust-1002
+                firstName: Bankuser
+        '400':
+          description: Missing username or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Username and password are required.
+        '401':
+          description: Incorrect username or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Incorrect username or password.
+  /api/home:
+    get:
+      summary: Fetch the demo customer's home-screen data
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Home screen data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [customer, accounts, recentTransactions]
+                properties:
+                  customer:
+                    $ref: '#/components/schemas/Customer'
+                  accounts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Account'
+                  recentTransactions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Transaction'
+              example:
+                customer:
+                  customerId: cust-1002
+                  firstName: Bankuser
+                  lastName: One
+                  phoneNumber: "+1-647-555-0198"
+                  authProvider: Okta
+                accounts:
+                  - accountId: acct-11
+                    name: Everyday Chequing
+                    type: CHEQUING
+                    maskedNumber: "3310"
+                    balance: 1542.88
+                    currency: CAD
+                  - accountId: acct-12
+                    name: Rainy Day Savings
+                    type: SAVINGS
+                    maskedNumber: "7765"
+                    balance: 6120.00
+                    currency: CAD
+                  - accountId: acct-13
+                    name: Cashback Mastercard
+                    type: CREDIT
+                    maskedNumber: "4490"
+                    balance: -243.10
+                    availableCredit: 4756.90
+                  - accountId: acct-14
+                    name: TFSA Investment
+                    type: INVESTMENT
+                    maskedNumber: "8821"
+                    balance: 23410.55
+                    currency: CAD
+                recentTransactions:
+                  - transactionId: txn-105
+                    description: Toronto Hydro
+                    amount: -148.22
+                    postedDate: "2024-05-20"
+                  - transactionId: txn-104
+                    description: Payroll - Acme Corp
+                    amount: 2750.00
+                    postedDate: "2024-05-17"
+                  - transactionId: txn-103
+                    description: Loblaws
+                    amount: -86.43
+                    postedDate: "2024-05-15"
+                  - transactionId: txn-102
+                    description: Tim Hortons
+                    amount: -4.75
+                    postedDate: "2024-05-14"
+                  - transactionId: txn-101
+                    description: Transfer to Savings
+                    amount: -500.00
+                    postedDate: "2024-05-10"
+        '401':
+          description: Missing, malformed, or unknown token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: Unauthorized
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    Customer:
+      type: object
+      description: The demo customer profile. Every field is always sent, so all five are required - a missing one is a server regression, not an optional value the client should render around.
+      # Every field is present on the demo customer in src/data/fixtures.js,
+      # so none of them is optional in the generated client.
+      required: [customerId, firstName, lastName, phoneNumber, authProvider]
+      properties:
+        customerId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phoneNumber:
+          type: string
+        authProvider:
+          type: string
+    Account:
+      type: object
+      description: A customer account. The five required fields are always sent. Exactly one of `currency` (non-credit accounts) or `availableCredit` (the CREDIT account, which Landing shows as "$4,756.90 available" per §4.2) is present, and the `oneOf` below states that split, which tests/home.test.js asserts key-for-key.
+      # The intersection of src/data/fixtures.js accounts: currency is absent
+      # on the CREDIT account and availableCredit on the other three, so those
+      # two stay optional. Everything else is guaranteed on every account.
+      required: [accountId, name, type, maskedNumber, balance]
+      properties:
+        accountId:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [CHEQUING, SAVINGS, CREDIT, INVESTMENT]
+        maskedNumber:
+          type: string
+        balance:
+          type: number
+          format: double
+        currency:
+          type: string
+          description: ISO 4217 code; absent on the CREDIT account.
+        availableCredit:
+          type: number
+          format: double
+      # availableCredit is present only on the CREDIT account, currency only on
+      # the other three. The annotation stays number/double (tests/fixtures.test.js
+      # pins every money field to exactly that pair), so the split is stated by
+      # the oneOf below rather than by a per-property description.
+      oneOf:
+        - title: AccountWithCurrency
+          required: [currency]
+          not:
+            required: [availableCredit]
+        - title: CreditAccount
+          required: [availableCredit]
+          not:
+            required: [currency]
+    Transaction:
+      type: object
+      description: A posted transaction. Every field is always sent, and `postedDate` is date-only `yyyy-MM-dd`, never a timestamp.
+      required: [transactionId, description, amount, postedDate]
+      properties:
+        transactionId:
+          type: string
+        description:
+          type: string
+        amount:
+          type: number
+          format: double
+        postedDate:
+          type: string
+          format: date

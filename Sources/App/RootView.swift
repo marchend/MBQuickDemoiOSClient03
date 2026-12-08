@@ -19,16 +19,16 @@ final class RootViewState: ObservableObject {
 }
 
 /// The minimal root switch that makes the Landing screen reachable at
-/// runtime (MBQD3-22): `LoginView` while signed out, `LandingView` (built
-/// from the in-memory §5.2 sample payload) once `onSignIn` fires from the
-/// Sign in button. The flag lives in a `RootViewState` owned by
-/// `@StateObject` — there is no `@State` here.
+/// runtime (MBQD3-22): `LoginView` while signed out, `LandingView` once
+/// `onSignIn` fires from a real, successful `POST /api/login` (MBQD3-7).
+/// The flag lives in a `RootViewState` owned by `@StateObject` — there is
+/// no `@State` here.
 ///
 /// Deliberately a plain switch on local state, not a `NavigationStack`
 /// push — both screens are documented as having no navigation stack of
-/// their own, and this keeps it that way. No networking, no real
-/// Okta/OIDC auth, no `SessionStore` wiring: those are explicitly out of
-/// scope here and land in a follow-up data-loading story (MBQD3-9).
+/// their own, and this keeps it that way. Real Okta/OIDC auth, JWTs and
+/// refresh tokens remain explicitly out of scope (docs/bootstrap.md §9) —
+/// this app signs in against the Mock Backend only.
 struct RootView: View {
     // `@StateObject`, not `@ObservedObject`: SwiftUI owns and retains the
     // object across re-evaluations of this view. `@ObservedObject` stores
@@ -40,14 +40,40 @@ struct RootView: View {
     // state transition this screen ships.
     @StateObject private var state: RootViewState
 
+    /// The in-memory session `LoginViewModel` writes `token`/`firstName`
+    /// into on a real `POST /api/login` success (MBQD3-7). Owned here,
+    /// not by `LoginViewModel`'s default initializer, so the same store
+    /// survives if the Login screen is ever rebuilt mid-session.
+    @StateObject private var sessionStore: SessionStore
+
+    /// The real networking seam `LoginViewModel` calls `POST /api/login`
+    /// through. Injectable so tests/previews never need a live Mock
+    /// Backend process.
+    private let bankService: BankServiceProtocol
+
     /// Injectable so a caller can supply a pre-built state (previews, and
-    /// the session-driven routing that replaces this flag later) while the
-    /// view keeps `@StateObject` ownership semantics. Tests pin the
-    /// transition on `RootViewState` and `destination(isSignedIn:)`
-    /// instead of reaching through the view, so nothing reads
-    /// `@StateObject` storage outside a live view graph.
-    init(state: RootViewState = RootViewState()) {
+    /// tests) while the view keeps `@StateObject` ownership semantics.
+    /// Tests pin the transition on `RootViewState` and
+    /// `destination(isSignedIn:)` instead of reaching through the view,
+    /// so nothing reads `@StateObject` storage outside a live view graph.
+    // `sessionStore`/`bankService` default to `nil` rather than directly
+    // to `SessionStore()`/`LoginViewModel.makeDefaultBankService()`:
+    // default-argument expressions are type-checked and evaluated in a
+    // nonisolated context regardless of the initializer's own isolation
+    // (the default is resolved at the call site, before entering the
+    // init body), so a `@MainActor`-isolated default value there is
+    // rejected even though the whole initializer is `@MainActor`. The
+    // actual construction happens inside the init body instead, which
+    // genuinely runs on the main actor.
+    @MainActor
+    init(
+        state: RootViewState = RootViewState(),
+        sessionStore: SessionStore? = nil,
+        bankService: BankServiceProtocol? = nil
+    ) {
         _state = StateObject(wrappedValue: state)
+        _sessionStore = StateObject(wrappedValue: sessionStore ?? SessionStore())
+        self.bankService = bankService ?? LoginViewModel.makeDefaultBankService()
     }
 
     /// The screen `body` renders, as a plain value.
@@ -70,13 +96,17 @@ struct RootView: View {
     var body: some View {
         switch Self.destination(isSignedIn: state.isSignedIn) {
         case .login:
-            // SCAFFOLDING(MBQD3-9): credential-free interim gate — any tap
-            // on Sign in, with empty username/password, presents sample
-            // customer identity, account numbers and balances, in Release
-            // as well as Debug. Replace this local flag with
-            // SessionStore-driven routing; no real auth until then.
-            LoginView(onSignIn: state.signIn)
+            LoginView(
+                viewModel: LoginViewModel(bankService: bankService, sessionStore: sessionStore),
+                onSignIn: state.signIn
+            )
         case .landing(let content):
+            // SCAFFOLDING(MBQD3-9): Landing still renders the in-memory
+            // §5.2 sample payload regardless of which real customer just
+            // signed in — `sessionStore.token`/`customerFirstName` are
+            // populated by `LoginViewModel` but nothing reads them yet.
+            // MBQD3-9 replaces this with a real `GET /api/home` load
+            // keyed off `sessionStore`.
             LandingView(content: content)
         }
     }
