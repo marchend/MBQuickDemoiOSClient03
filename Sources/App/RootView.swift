@@ -57,7 +57,7 @@ struct RootView: View {
     /// `destination(isSignedIn:)` instead of reaching through the view,
     /// so nothing reads `@StateObject` storage outside a live view graph.
     // `sessionStore`/`bankService` default to `nil` rather than directly
-    // to `SessionStore()`/`LoginViewModel.makeDefaultBankService()`:
+    // to `SessionStore()`/`BankServiceFactory.makeDefault()`:
     // default-argument expressions are type-checked and evaluated in a
     // nonisolated context regardless of the initializer's own isolation
     // (the default is resolved at the call site, before entering the
@@ -73,7 +73,7 @@ struct RootView: View {
     ) {
         _state = StateObject(wrappedValue: state)
         _sessionStore = StateObject(wrappedValue: sessionStore ?? SessionStore())
-        self.bankService = bankService ?? LoginViewModel.makeDefaultBankService()
+        self.bankService = bankService ?? BankServiceFactory.makeDefault()
     }
 
     /// The screen `body` renders, as a plain value.

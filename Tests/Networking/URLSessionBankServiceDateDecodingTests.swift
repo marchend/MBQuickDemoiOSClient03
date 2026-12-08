@@ -2,7 +2,7 @@ import XCTest
 @testable import MBQuickDemoiOSClient03
 
 /// Decodes a captured `GET /api/home` fixture (matching
-/// contracts/acme-mock-backend-api-v1.openapi.yaml's example payload) and
+/// contracts/acme-bff-login-v1.openapi.yaml's example payload) and
 /// asserts `postedDate: "2024-05-20"` decodes to the correct UTC date —
 /// regardless of the test host's current default time zone.
 ///
@@ -64,10 +64,7 @@ final class URLSessionBankServiceDateDecodingTests: XCTestCase {
             )
 
             let home = try await service.loadHome(token: "tok-123")
-            let transactions = try XCTUnwrap(
-                home.recentTransactions,
-                "host time zone: \(timeZoneIdentifier)"
-            )
+            let transactions = home.recentTransactions
 
             XCTAssertEqual(
                 transactions.count,
@@ -80,7 +77,7 @@ final class URLSessionBankServiceDateDecodingTests: XCTestCase {
                     transaction.postedDate,
                     expectedUTCDate(year: expected.year, month: expected.month, day: expected.day),
                     """
-                    postedDate for \(transaction.transactionId ?? "<nil id>") decoded \
+                    postedDate for \(transaction.transactionId) decoded \
                     incorrectly under host time zone \(timeZoneIdentifier)
                     """
                 )

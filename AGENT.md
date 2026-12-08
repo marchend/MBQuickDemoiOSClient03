@@ -62,7 +62,7 @@ Sources/Landing/                # the Landing screen (static layout + §5.2
                                # — non-Decodable display model, distinct from
                                # the Codable Generated/ contract types
   SampleData/LandingSampleData.swift # §5.2 fixture, captured verbatim from
-                               # contracts/acme-mock-backend-api-v1.openapi.yaml
+                               # contracts/acme-bff-login-v1.openapi.yaml
   Formatting/                   # CurrencyFormatting, LandingDateFormatting,
                                # AccountDisplay, InitialsFormatting — pure,
                                # unit-tested functions, no view logic
@@ -75,10 +75,13 @@ Sources/Contract/
                               # infrastructure symbol the models-only
                               # contract tree needs; delete when codegen is
                               # re-run with Infrastructure (implemented)
-Generated/acme-mock-backend-api-v1/
+Generated/acme-bff-login-v1/
   .../OpenAPIs/Models/        # openapi-generator output, NEVER hand-edited;
-                              # compiled into the app target so a contract
-                              # break goes red (implemented)
+                              # THE compiled tree (project.yml) — published
+                              # contract, required fields (implemented)
+Generated/acme-mock-backend-api-v1/
+  .../OpenAPIs/Models/        # SUPERSEDED, compiled by nothing; never list it
+                              # again (duplicate types) — retire: MBQD3-23
 Sources/Networking/
   BankServiceProtocol.swift   # signIn / loadHome seam, typed against the
                               # generated contract models (implemented)
@@ -155,7 +158,7 @@ Tests/
   mapping (`AccountDisplay`) are implemented there too.
 - **Contract** — the Mock Backend publishes `openapi.yaml`; generate types
   against it rather than hand-writing. The generated models under
-  `Generated/acme-mock-backend-api-v1/` are committed AND compiled into the
+  `Generated/acme-bff-login-v1/` are committed AND compiled into the
   app target (implemented) — never hand-edit them, and never add a
   hand-written DTO that duplicates a contract payload. `BankServiceProtocol`
   and `URLSessionBankService` consume them directly (implemented).

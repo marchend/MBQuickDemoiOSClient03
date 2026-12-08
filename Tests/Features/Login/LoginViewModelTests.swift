@@ -159,24 +159,16 @@ final class LoginViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isLoading)
     }
 
-    func test_signIn_withSuccessResponseMissingFields_showsUnreachableMessage() async {
-        let sessionStore = SessionStore()
-        let service = StubBankService(
-            signInResult: .success(ApiLoginPost200Response(token: nil, customerId: "c-1", firstName: nil))
-        )
-        let viewModel = LoginViewModel(
-            username: "bankuser.one@acmebank.com",
-            password: "Password123",
-            bankService: service,
-            sessionStore: sessionStore
-        )
-
-        await viewModel.signIn()
-
-        XCTAssertFalse(sessionStore.isSignedIn)
-        XCTAssertFalse(viewModel.didSignIn)
-        XCTAssertEqual(viewModel.displayMessage, LoginViewModel.unreachableServerMessage)
-    }
+    // A "200 that is missing its token" fixture used to live here. It is
+    // gone on purpose: `token`/`customerId`/`firstName` are `required` in
+    // `contracts/acme-bff-login-v1.openapi.yaml`, so the generated
+    // `ApiLoginPost200Response` cannot express that payload at all — it
+    // was an invented shape the wire never sends. The real failure is a
+    // decode failure, and it is covered where it actually happens:
+    // `URLSessionBankServiceDecodingTests`
+    // `.test_signIn_200WithoutAToken_mapsToTransportFailure_namingTheMissingField`,
+    // which also asserts the customer still sees
+    // `unreachableServerMessage` via `.transportFailure`.
 
     func test_signIn_withInvalidCredentials_showsInlineMessage_andDoesNotNavigate() async {
         let service = StubBankService(signInResult: .failure(BankServiceError.invalidCredentials))
@@ -268,6 +260,91 @@ final class LoginViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorMessage)
     }
 
+    // MARK: - In-flight edits (a late result must not describe edited input)
+
+    /// The text fields stay editable while a request is in flight (only
+    /// the button is disabled), so a 401 for the OLD credentials can land
+    /// after the customer has already corrected them. Applying it would
+    /// put "Incorrect username or password" under a password that is no
+    /// longer on screen, with the button enabled at the same time.
+    func test_signIn_whenAFieldIsEditedMidFlight_discardsTheLateError() async {
+        let service = GateKeptBankService(signInResult: .failure(BankServiceError.invalidCredentials))
+        let viewModel = LoginViewModel(
+            username: "bankuser.one@acmebank.com",
+            password: "wrong",
+            bankService: service,
+            sessionStore: SessionStore()
+        )
+
+        let call = Task { await viewModel.signIn() }
+        await service.waitUntilSignInStarted()
+
+        // The customer corrects the password while the spinner is showing.
+        viewModel.password = "Password123"
+
+        service.release()
+        await call.value
+
+        XCTAssertNil(
+            viewModel.errorMessage,
+            "A 401 for superseded credentials must not be shown against the new ones"
+        )
+        XCTAssertNil(viewModel.displayMessage)
+        XCTAssertFalse(viewModel.isLoading)
+        XCTAssertTrue(viewModel.isSignInEnabled, "The corrected credentials are submittable again")
+    }
+
+    /// The same guard on the success path, which is the one that actually
+    /// costs something: a token minted for credentials the customer has
+    /// since edited must not silently establish a session (and navigate)
+    /// for input they never submitted.
+    func test_signIn_whenAFieldIsEditedMidFlight_discardsTheLateSuccess() async {
+        let sessionStore = SessionStore()
+        let service = GateKeptBankService()
+        let viewModel = LoginViewModel(
+            username: "bankuser.one@acmebank.com",
+            password: "Password123",
+            bankService: service,
+            sessionStore: sessionStore
+        )
+
+        let call = Task { await viewModel.signIn() }
+        await service.waitUntilSignInStarted()
+
+        viewModel.username = "bankuser.two@acmebank.com"
+
+        service.release()
+        await call.value
+
+        XCTAssertFalse(sessionStore.isSignedIn, "No session for credentials that were edited mid-flight")
+        XCTAssertNil(sessionStore.token)
+        XCTAssertFalse(viewModel.didSignIn, "Navigation must not fire for a superseded sign-in")
+        XCTAssertFalse(viewModel.isLoading)
+    }
+
+    /// The complement: when nothing is edited mid-flight, the outcome is
+    /// applied exactly as before — the guard above must not swallow the
+    /// ordinary case.
+    func test_signIn_withNoMidFlightEdit_stillAppliesTheOutcome() async {
+        let sessionStore = SessionStore()
+        let service = GateKeptBankService()
+        let viewModel = LoginViewModel(
+            username: "bankuser.one@acmebank.com",
+            password: "Password123",
+            bankService: service,
+            sessionStore: sessionStore
+        )
+
+        let call = Task { await viewModel.signIn() }
+        await service.waitUntilSignInStarted()
+        service.release()
+        await call.value
+
+        XCTAssertTrue(sessionStore.isSignedIn)
+        XCTAssertEqual(sessionStore.token, "tok")
+        XCTAssertTrue(viewModel.didSignIn)
+    }
+
     /// Once an error is showing (both fields still filled), clearing one
     /// field down to empty must switch the slot over to the validation
     /// hint — the two are never both non-nil, and `displayMessage` is the
@@ -307,12 +384,22 @@ final class LoginViewModelTests: XCTestCase {
 private final class GateKeptBankService: BankServiceProtocol, @unchecked Sendable {
     private(set) var signInCallCount = 0
 
+    /// What the gated call returns once released — so a test can hold a
+    /// *failure* open across a mid-flight edit as well as a success.
+    private let signInResult: Result<ApiLoginPost200Response, Error>
+
     private let startedStream: AsyncStream<Void>
     private let startedContinuation: AsyncStream<Void>.Continuation
     private let releaseStream: AsyncStream<Void>
     private let releaseContinuation: AsyncStream<Void>.Continuation
 
-    init() {
+    init(
+        signInResult: Result<ApiLoginPost200Response, Error> = .success(
+            ApiLoginPost200Response(token: "tok", customerId: "c-1", firstName: "Ada")
+        )
+    ) {
+        self.signInResult = signInResult
+
         var startedContinuation: AsyncStream<Void>.Continuation!
         startedStream = AsyncStream { startedContinuation = $0 }
         self.startedContinuation = startedContinuation
@@ -329,7 +416,7 @@ private final class GateKeptBankService: BankServiceProtocol, @unchecked Sendabl
         var releaseIterator = releaseStream.makeAsyncIterator()
         _ = await releaseIterator.next()
 
-        return ApiLoginPost200Response(token: "tok", customerId: "c-1", firstName: "Ada")
+        return try signInResult.get()
     }
 
     func loadHome(token: String) async throws -> ApiHomeGet200Response {

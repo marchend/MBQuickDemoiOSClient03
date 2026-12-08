@@ -3,8 +3,8 @@ import Foundation
 /// The one piece of openapi-generator *Infrastructure* the generated
 /// contract models depend on, supplied by hand so that tree can compile.
 ///
-/// Why this file exists: `Generated/acme-mock-backend-api-v1/` is generated
-/// models-only — `.openapi-generator/FILES` lists the seven
+/// Why this file exists: `Generated/acme-bff-login-v1/` is generated
+/// models-only — its manifest lists the seven
 /// `Models/*.swift` files and none of the generator's supporting files
 /// (`Extensions.swift`, `CodableHelper.swift`, `JSONEncodableEncoding.swift`).
 /// Every generated model declares `: Codable, JSONEncodable, Hashable`, so

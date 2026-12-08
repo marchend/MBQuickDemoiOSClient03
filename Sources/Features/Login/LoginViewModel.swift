@@ -56,14 +56,34 @@ final class LoginViewModel: ObservableObject {
     private let bankService: BankServiceProtocol
     private let sessionStore: SessionStore
 
+    /// The exact pair a `signIn()` call was made for. Captured before the
+    /// request and compared against the live fields after it, so a result
+    /// can be matched to the input that produced it.
+    private struct Credentials: Equatable {
+        let username: String
+        let password: String
+    }
+
+    /// What a completed `POST /api/login` round-trip decided, before any
+    /// of it is applied to published state — so the "are these still the
+    /// credentials on screen?" check happens in exactly one place rather
+    /// than once per `catch`.
+    private enum SignInOutcome {
+        case signedIn(token: String, firstName: String)
+        case failed(message: String)
+    }
+
     // `bankService`/`sessionStore` default to `nil` rather than directly
-    // to `LoginViewModel.makeDefaultBankService()`/`SessionStore()`:
+    // to `BankServiceFactory.makeDefault()`/`SessionStore()`:
     // default-argument expressions are resolved at the call site in a
     // nonisolated context regardless of the initializer's own
     // isolation, so a `@MainActor`-isolated default value is rejected
     // there even though this whole class (and so this init) is
     // `@MainActor`. The actual construction happens inside the init
     // body instead, which genuinely runs on the main actor.
+    // (`SessionStore` is the `@MainActor` type that forces this;
+    // `BankServiceFactory.makeDefault()` is nonisolated and keeps the
+    // same shape only so both dependencies read alike.)
     init(
         username: String = "",
         password: String = "",
@@ -76,7 +96,7 @@ final class LoginViewModel: ObservableObject {
         self.password = password
         self.isPasswordVisible = isPasswordVisible
         self.isKeepSignedInOn = isKeepSignedInOn
-        self.bankService = bankService ?? LoginViewModel.makeDefaultBankService()
+        self.bankService = bankService ?? BankServiceFactory.makeDefault()
         self.sessionStore = sessionStore ?? SessionStore()
     }
 
@@ -124,53 +144,66 @@ final class LoginViewModel: ObservableObject {
     func signIn() async {
         guard isSignInEnabled else { return }
 
+        // The credentials this particular call is about. The text fields
+        // stay editable while a request is in flight (only the button is
+        // disabled), so the customer can correct either one before the
+        // response lands. Captured here and re-checked once it does.
+        let submitted = Credentials(username: username, password: password)
+
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
 
-        do {
-            let response = try await bankService.signIn(username: username, password: password)
-            guard let token = response.token, let firstName = response.firstName else {
-                // A 200 that doesn't carry both fields is not a shape this
-                // app can act on — treated the same as a transport
-                // failure rather than silently signing in with a missing
-                // token.
-                errorMessage = Self.unreachableServerMessage
-                return
-            }
+        let outcome = await resolveOutcome(for: submitted)
+
+        // A result that arrived after the customer edited either field
+        // describes input that is no longer on screen: applying it would
+        // show "Incorrect username or password" under a password they
+        // have already changed, or — worse, on the success path — sign
+        // them in with a token minted for credentials they have since
+        // edited. Dropping it leaves the fields clean and the button
+        // enabled, so the next tap submits what is actually typed.
+        guard submitted == Credentials(username: username, password: password) else { return }
+
+        switch outcome {
+        case let .signedIn(token, firstName):
             sessionStore.signIn(token: token, customerFirstName: firstName)
             didSignIn = true
-        } catch BankServiceError.invalidCredentials, BankServiceError.unauthorized {
-            errorMessage = Self.invalidCredentialsMessage
-        } catch {
-            // Covers `BankServiceError.transportFailure` (including the
-            // documented-unreachable 400 case) and any other error type —
-            // the pinned copy makes no distinction beyond "not a
-            // credentials problem".
-            errorMessage = Self.unreachableServerMessage
+        case let .failed(message):
+            errorMessage = message
         }
     }
 
-    /// Production default: the real network service, configured from
-    /// Info.plist's `API_BASE_URL` (fed by `Config/*.xcconfig`). Falls
-    /// back to a service that fails every call with a diagnostic message
-    /// only if that configuration is missing or invalid — a build/config
-    /// defect, not a reason to crash a `LoginViewModel()` call site such
-    /// as `#Preview` or a bare `LoginView()` in a test.
-    static func makeDefaultBankService() -> BankServiceProtocol {
-        (try? URLSessionBankService()) ?? UnconfiguredBankService()
-    }
-}
-
-/// Fallback `BankServiceProtocol` used only when `API_BASE_URL` can't be
-/// read — every call fails with a diagnostics-only transport message
-/// instead of crashing the app at launch.
-private struct UnconfiguredBankService: BankServiceProtocol {
-    func signIn(username: String, password: String) async throws -> ApiLoginPost200Response {
-        throw BankServiceError.transportFailure(message: "API_BASE_URL is missing or invalid.")
-    }
-
-    func loadHome(token: String) async throws -> ApiHomeGet200Response {
-        throw BankServiceError.transportFailure(message: "API_BASE_URL is missing or invalid.")
+    /// Runs the request and classifies it, touching no published state —
+    /// everything it decides is applied by `signIn()` above, and only if
+    /// the credentials still match.
+    ///
+    /// There is deliberately no "200 but the token is missing" branch
+    /// here. `token`/`customerId`/`firstName` are `required` in
+    /// `contracts/acme-bff-login-v1.openapi.yaml`, so the generated
+    /// `ApiLoginPost200Response` declares them non-optional and their
+    /// absence can no longer reach this layer as a `nil`: it fails at the
+    /// decode boundary in `URLSessionBankService`, where `DecodingError
+    /// .keyNotFound` becomes `.transportFailure` carrying the field name
+    /// in its diagnostics-only message (logged in DEBUG). That path ends
+    /// in the same `unreachableServerMessage` below, so the customer-facing
+    /// behaviour is unchanged — but the engineer gets the offending field
+    /// instead of a view-model guard built on a shape the wire cannot send.
+    private func resolveOutcome(for credentials: Credentials) async -> SignInOutcome {
+        do {
+            let response = try await bankService.signIn(
+                username: credentials.username,
+                password: credentials.password
+            )
+            return .signedIn(token: response.token, firstName: response.firstName)
+        } catch BankServiceError.invalidCredentials, BankServiceError.unauthorized {
+            return .failed(message: Self.invalidCredentialsMessage)
+        } catch {
+            // Covers `BankServiceError.transportFailure` (including the
+            // documented-unreachable 400 case and any decode failure) and
+            // any other error type — the pinned copy makes no distinction
+            // beyond "not a credentials problem".
+            return .failed(message: Self.unreachableServerMessage)
+        }
     }
 }

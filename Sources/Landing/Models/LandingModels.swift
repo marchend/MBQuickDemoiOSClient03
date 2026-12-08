@@ -2,19 +2,30 @@ import Foundation
 
 // Landing-screen domain model.
 //
-// `Generated/acme-mock-backend-api-v1/` already owns decoding `GET
-// /api/home` — `Customer`, `Account` and `Transaction` there are
-// `Codable`, with every field declared optional (per the generated
-// OpenAPI schema, which marks nothing `required`). The types below are
-// NOT a parallel decoder for that payload: they carry no `Decodable`
-// conformance, and this PR performs no JSON decoding at all (that's the
-// follow-up data-loading story). They exist because the view needs
-// non-optional, Landing-shaped values to render without re-unwrapping
-// Generated's optionals in every component — the data-loading story maps
+// `Generated/acme-bff-login-v1/` already owns decoding `GET /api/home` —
+// `Customer`, `Account` and `Transaction` there are `Codable` and, per
+// the published `contracts/acme-bff-login-v1.openapi.yaml`, declare every
+// always-sent field as required. The types below are NOT a parallel
+// decoder for that payload: they carry no `Decodable` conformance, and
+// this PR performs no JSON decoding at all (that's the follow-up
+// data-loading story). They exist because the view needs Landing-shaped
+// values to render — the data-loading story (MBQD3-9) maps
 // `ApiHomeGet200Response` -> `LandingContent` once, at the networking
 // boundary, and nothing here duplicates that decode step.
+//
+// These are DISPLAY names, not wire names. The mapper owes the following
+// translation, which is the whole reason it exists:
+//
+//     Customer.phoneNumber  -> LandingCustomer.phone
+//     Account.name          -> LandingAccount.nickname
+//     Account.maskedNumber  -> LandingAccount.last4
+//     Account.type (enum)   -> LandingAccount.type (its `.rawValue`)
+//
+// Do not assume a field here names a JSON key; the contract is the
+// authority on that.
 
-/// Matches the wire shape of the `customer` object in `GET /api/home`.
+/// The `customer` object in `GET /api/home`, in Landing's display shape
+/// (`phone` here is the contract's `phoneNumber`).
 struct LandingCustomer: Hashable {
     let customerId: String
     let firstName: String
@@ -23,10 +34,12 @@ struct LandingCustomer: Hashable {
     let authProvider: String
 }
 
-/// Matches the wire shape of one entry in `GET /api/home`'s `accounts`
-/// array. `type` stays the API's raw string (`CHEQUING` / `SAVINGS` /
-/// `CREDIT` / `INVESTMENT`) — `AccountDisplay` maps it to a label; this
-/// model never does.
+/// One entry of `GET /api/home`'s `accounts` array, in Landing's display
+/// shape (`nickname` here is the contract's `name`, `last4` its
+/// `maskedNumber`). `type` stays the API's raw string (`CHEQUING` /
+/// `SAVINGS` / `CREDIT` / `INVESTMENT`, i.e. the generated
+/// `Account.ModelType`'s `rawValue`) — `AccountDisplay` maps it to a
+/// label; this model never does.
 struct LandingAccount: Identifiable, Hashable {
     let id: String
     let nickname: String
@@ -34,18 +47,18 @@ struct LandingAccount: Identifiable, Hashable {
     let last4: String
     let balance: Double
     /// Present for every type except `CREDIT` (see
-    /// `contracts/acme-mock-backend-api-v1.openapi.yaml`'s example: the
-    /// Cashback Mastercard entry carries `availableCredit` and no
-    /// `currency` key at all).
+    /// `contracts/acme-bff-login-v1.openapi.yaml`, whose `Account`
+    /// `oneOf` states the split: the Cashback Mastercard entry carries
+    /// `availableCredit` and no `currency` key at all).
     let currency: String?
     /// Present ONLY for `CREDIT` accounts.
     let availableCredit: Double?
 }
 
-/// Matches the wire shape of one entry in `GET /api/home`'s
-/// `recentTransactions` array. `postedDate` is a `Date`, matching what
-/// the decoder already produces (`Generated/…/Models/Transaction`
-/// declares `postedDate: Date?`, parsed by `URLSessionBankService`'s
+/// One entry of `GET /api/home`'s `recentTransactions` array (these
+/// names match the wire). `postedDate` is a `Date`, matching what the
+/// decoder already produces (`Generated/…/Models/Transaction`
+/// declares `postedDate: Date`, parsed by `URLSessionBankService`'s
 /// fixed-locale/UTC `DateFormatter`): the data-loading story's
 /// `ApiHomeGet200Response` → `LandingContent` mapper hands that `Date`
 /// straight across, with no `Date` → `String` → `Date` round-trip
