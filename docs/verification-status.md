@@ -35,6 +35,22 @@ shape.
   simulator, typed on the keyboard and tapped the way a customer will, and
   no screenshot of real data over the wire is attached to the PR.
 
-**Consequence:** the story stays open on §7. The "(implemented)" markers in
-CLAUDE.md / AGENT.md mean "the code path exists and is unit-tested", never
-"verified end-to-end against the live backend".
+**MBQD3-24 attempt:** a dedicated sub-task (MBQD3-24) was opened to close
+exactly this gap — launch the real Mock Backend, drive the Login screen on
+a simulator by keyboard, and attach the three screenshots (success / 401 /
+service-stopped). It could not be completed: the automated environment
+that implements these sub-tasks has file read/write and unit-test
+execution only — no iOS Simulator, no ability to launch or stop a Node
+process, and no way to capture a screenshot of a running app. Those are
+exactly the §7 steps, so none of them is reachable from that environment.
+No application code changed as a result of MBQD3-24 (per its stated scope)
+and this section is **not** flipped to "Yes", because no real screenshot
+exists to back that claim.
+
+**Consequence:** the story stays open on §7. Closing it needs either a
+human operator driving the three steps on a simulator/device, or a CI/
+product-verification pipeline with real simulator access — which
+`MBQD3-10` ("Run the end-to-end walkthrough against the product gates")
+is positioned to provide. The "(implemented)" markers in CLAUDE.md /
+AGENT.md mean "the code path exists and is unit-tested", never "verified
+end-to-end against the live backend".
