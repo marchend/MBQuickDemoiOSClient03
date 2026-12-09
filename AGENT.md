@@ -165,20 +165,21 @@ Tests/
 
 ## Deferred work
 
-- `RootView` still routes on `RootViewState.isSignedIn` (flipped once
-  `LoginViewModel.didSignIn` fires), not by reading `SessionStore.isSignedIn`
-  directly; `LandingView` still renders the static §5.2 sample regardless of
-  which customer signed in, tagged `SCAFFOLDING(MBQD3-9)` in source.
-- Loading real data into `LandingView` — `GET /api/home`, the loading
-  spinner, the 401/retry paths, and what `Log out` actually does — the
-  first call sites for `BankServiceProtocol`/`SessionStore` from that screen.
+- `RootView` routes on `RootViewState.isSignedIn` (flipped by
+  `LoginViewModel.didSignIn`), not `SessionStore`; `LandingView` renders the
+  static §5.2 sample whoever signs in — `SCAFFOLDING(MBQD3-9)` in source.
+- `RootView.makeLoginViewModel` pre-fills Login with the demo customer for the
+  one-tap probe — Debug-only (`#if DEBUG`: no pre-fill, no password literal in
+  Release), `SCAFFOLDING(UNTRACKED)`: removing ticket unconfirmed, `MBQD3-23`
+  above is the codegen retirement.
+- Loading real data into `LandingView` — `GET /api/home`, loading spinner,
+  401/retry paths, `Log out`: first `BankServiceProtocol`/`SessionStore` calls.
 - The brief's §7 live run for Login: `POST /api/login` IS live on the Mock
   Backend, but evidence is stubbed unit tests only — docs/verification-status.md.
-- Everything in the brief's §9 explicit deferred list: real Okta/OIDC, JWTs,
-  refresh tokens, biometric sign-in, sign-up, password reset, profile
-  editing, account/transaction detail, transfers, payments, pull-to-refresh,
-  search, notifications, pagination, dark mode, iPad/landscape, accessibility
-  audit, localisation, Keychain/UserDefaults persistence.
+- Everything in the brief's §9 deferred list: real Okta/OIDC, JWTs, refresh tokens,
+  biometric sign-in, sign-up, password reset, profile editing, account/transaction
+  detail, transfers, payments, pull-to-refresh, search, notifications, pagination,
+  dark mode, iPad/landscape, accessibility audit, localisation, persistence.
 
 ## Git Workflow
 

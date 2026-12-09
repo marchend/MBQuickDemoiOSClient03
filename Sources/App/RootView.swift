@@ -93,6 +93,11 @@ struct RootView: View {
         isSignedIn ? .landing(LandingSampleData.sample) : .login
     }
 
+    #if DEBUG
+    // SCAFFOLDING(UNTRACKED): Debug-only pre-filled demo credentials —
+    // remove this block, `makeLoginViewModel`'s `#if DEBUG` branch and the
+    // Debug half of `RootViewTests.test_makeLoginViewModel_…` together.
+    //
     /// The Mock Backend (`MBQuickDemoMockBackend03`) serves exactly one
     /// hard-coded demo customer, whose credentials are published as the
     /// request example in `contracts/acme-mock-backend-api-v1.openapi.yaml`.
@@ -100,19 +105,58 @@ struct RootView: View {
     /// `LoginViewModel`'s own default initializer — enables the Sign in
     /// button immediately on launch, so a single tap fires a real
     /// `POST /api/login` against the live Mock Backend and reliably reaches
-    /// Landing (MBQD3-23). `LoginViewModel()`'s bare default (empty fields,
-    /// disabled button, progressive validation hint) stays untouched for
-    /// every other caller, including `LoginViewTests`.
+    /// Landing. That is a one-tap probe convenience, not shipped product
+    /// behaviour, so it is confined to Debug: Release builds contain
+    /// neither the pre-fill nor the password literal, and every other
+    /// caller — including `LoginViewTests` — keeps `LoginViewModel()`'s
+    /// bare default (empty fields, disabled button, progressive
+    /// validation hint).
+    ///
+    /// The removing ticket is deliberately left as `UNTRACKED` rather than
+    /// guessed: AGENT.md and `project.yml` already assign `MBQD3-23` — the
+    /// ID this hunk originally cited — to retiring the superseded
+    /// `Generated/acme-mock-backend-api-v1/` tree, so writing it here
+    /// would cement a wrong ID (flagged in review on PR #8). Swap in the
+    /// real ID once it is confirmed; AGENT.md's "Deferred work" section
+    /// tracks this entry by the tag above.
     static let demoUsername = "bankuser.one@acmebank.com"
     static let demoPassword = "Password123"
+    #endif
+
+    /// The `LoginViewModel` the `.login` branch of `body` renders, as a
+    /// plain value.
+    ///
+    /// Extracted for the same reason `destination(isSignedIn:)` was:
+    /// `body`'s `some View` is opaque and this project takes no
+    /// snapshot/inspection dependency, so without a factory `body`
+    /// actually calls, no test could pin what the production Login branch
+    /// is handed. Debug returns the pre-filled demo credentials above (the
+    /// one-tap probe); Release returns `LoginViewModel`'s empty default.
+    @MainActor
+    static func makeLoginViewModel(
+        bankService: BankServiceProtocol,
+        sessionStore: SessionStore
+    ) -> LoginViewModel {
+        #if DEBUG
+        return LoginViewModel(
+            username: demoUsername,
+            password: demoPassword,
+            bankService: bankService,
+            sessionStore: sessionStore
+        )
+        #else
+        return LoginViewModel(
+            bankService: bankService,
+            sessionStore: sessionStore
+        )
+        #endif
+    }
 
     var body: some View {
         switch Self.destination(isSignedIn: state.isSignedIn) {
         case .login:
             LoginView(
-                viewModel: LoginViewModel(
-                    username: Self.demoUsername,
-                    password: Self.demoPassword,
+                viewModel: Self.makeLoginViewModel(
                     bankService: bankService,
                     sessionStore: sessionStore
                 ),
