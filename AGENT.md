@@ -148,9 +148,10 @@ Tests/
   button until both fields are filled, validation hint, spinner, inline
   grey/navy error states, real `POST /api/login`, navigates to `LandingView`
   on success) and `LandingView` (static layout driven by the in-memory §5.2
-  sample, implemented and reachable from the app root). Loading real data
-  into `LandingView` (`GET /api/home`, session wiring, `Log out` behaviour)
-  is still deferred — future PR.
+  sample, implemented and reachable from the app root).
+  `Sources/Features/Landing/LandingViewModel.swift` (implemented) adds the
+  loading/loaded/unauthorized/failed state machine for a single-flight
+  `GET /api/home` plus `logOut()` — not yet wired into the view (next PR).
 - **Formatting helpers** — fixed-locale `yyyy-MM-dd` date parsing is
   implemented both in `URLSessionBankService`'s decoder and in
   `Sources/Landing/Formatting/LandingDateFormatting.swift`; true minus
@@ -168,8 +169,10 @@ Tests/
 - `RootView` routes on `RootViewState.isSignedIn` (flipped by
   `LoginViewModel.didSignIn`), not `SessionStore`; `LandingView` renders the
   static §5.2 sample whoever signs in — `SCAFFOLDING(MBQD3-9)` in source.
-- Loading real data into `LandingView` — `GET /api/home`, loading spinner,
-  401/retry paths, `Log out`: first `BankServiceProtocol`/`SessionStore` calls.
+- `LandingViewModel` (business logic: state machine, `GET /api/home`,
+  401/`Log out` session clearing) is implemented; binding it into
+  `LandingView` + routing `RootView` back to Login on `.unauthorized`/
+  logout is still deferred — next PR.
 - The brief's §7 live run for Login: `POST /api/login` IS live on the Mock
   Backend, but evidence is stubbed unit tests only — docs/verification-status.md.
 - Everything in the brief's §9 deferred list: real Okta/OIDC, JWTs, refresh tokens,
