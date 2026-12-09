@@ -16,9 +16,11 @@ depth from an "(implemented)" marker in CLAUDE.md / AGENT.md.
 contract is published and serving on the Mock Backend
 (MBQuickDemoMockBackend03): `200 → { token, customerId, firstName }`,
 `401` for bad credentials, `400` for a missing field. This client is
-pinned to that published contract
-(`contracts/acme-bff-login-v1.openapi.yaml`, compiled from
-`Generated/acme-bff-login-v1/`), not to a hypothetical or hand-written
+pinned to that published contract — the spec itself is committed at
+`contracts/acme-bff-login-v1.openapi.yaml`, and the models the app
+actually compiles against are generated from it under
+`Generated/acme-bff-login-v1/`, whose `.contractgen.json` records the
+`specSha` they were generated from. Not a hypothetical or hand-written
 shape.
 
 **Was the §7 live run performed for this change?** No.
@@ -35,6 +37,44 @@ shape.
   simulator, typed on the keyboard and tapped the way a customer will, and
   no screenshot of real data over the wire is attached to the PR.
 
-**Consequence:** the story stays open on §7. The "(implemented)" markers in
-CLAUDE.md / AGENT.md mean "the code path exists and is unit-tested", never
-"verified end-to-end against the live backend".
+**MBQD3-24 attempt:** a dedicated sub-task (MBQD3-24) was opened to close
+exactly this gap — launch the real Mock Backend, drive the Login screen on
+a simulator by keyboard, and attach the three screenshots (success / 401 /
+service-stopped). It could not be completed: the automated environment
+that implements these sub-tasks has file read/write and unit-test
+execution only — no iOS Simulator, no ability to launch or stop a Node
+process, and no way to capture a screenshot of a running app. Those are
+exactly the §7 steps, so none of them is reachable from that environment.
+No application code changed as a result of MBQD3-24 (per its stated scope)
+and this section is **not** flipped to "Yes", because no real screenshot
+exists to back that claim.
+
+**Consequence:** the story stays open on §7. Closing it needs either a
+human operator driving the three steps on a simulator/device, or three
+specific additions to CI. "Real simulator access" is *not* one of them —
+CI has had that all along: `.github/workflows/ios-build.yml` runs on
+`macos-15`, resolves (or `simctl create`s) a concrete iPhone simulator,
+and runs `xcodebuild test` against it on every PR into `develop`. What is
+actually missing is:
+
+1. **UI tests.** CLAUDE.md / AGENT.md pin this slice to "XCTest unit tests
+   only, no UI tests", so nothing in the suite types on the keyboard or
+   taps *Sign in* the way §7 requires.
+2. **A Mock Backend process in CI.** The workflow never starts
+   MBQuickDemoMockBackend03, so even a UI test would have nothing to call
+   — and the "service stopped" case additionally needs the ability to stop
+   it mid-run.
+3. **Screenshot capture and attachment** — `XCTAttachment` plus an
+   artifact-upload step, because §7's evidence is the three screenshots,
+   not a green check.
+
+`MBQD3-10` ("Run the end-to-end walkthrough against the product gates")
+is the plausible home for that work, but nothing in this repo records its
+scope — the ID appears nowhere else in-tree — so read it as a pointer to
+confirm, not as a commitment that the three items above are already
+planned. Whoever picks up §7 should check MBQD3-10 actually covers them
+and, if not, raise the gap.
+
+Until that happens, the "(implemented)" markers in CLAUDE.md / AGENT.md
+mean "the code path exists and is unit-tested", never "verified
+end-to-end against the live backend".
