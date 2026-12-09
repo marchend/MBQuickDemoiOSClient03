@@ -13,7 +13,18 @@ import SwiftUI
 final class RootViewState: ObservableObject {
     @Published var isSignedIn = false
 
+    /// `true` once a sign-in has succeeded at least once this launch.
+    ///
+    /// Gates the launch-option Login prefill (`LaunchOptions`) to the
+    /// FIRST Login screen only, so the Login a customer is returned to
+    /// by a `401` or a `Log out` tap is genuinely empty — the state this
+    /// app's behaviour brief requires — even on a build an automated
+    /// driver launched with credentials. Not `@Published`: it only ever
+    /// changes alongside `isSignedIn`, which is.
+    private(set) var hasSignedInBefore = false
+
     func signIn() {
+        hasSignedInBefore = true
         isSignedIn = true
     }
 
@@ -22,7 +33,10 @@ final class RootViewState: ObservableObject {
     /// `GET /api/home` and an explicit `Log out` tap — so the customer
     /// lands back on a fresh `LoginView` (empty fields: the `.login`
     /// branch builds a new `LoginViewModel` from
-    /// `makeLoginViewModel(bankService:sessionStore:)`).
+    /// `makeLoginViewModel(bankService:sessionStore:prefill:)`, and
+    /// `loginPrefill(launchOptions:hasSignedInBefore:)` returns `nil`
+    /// once a sign-in has happened, so not even a driver-launched build
+    /// re-fills the form).
     func signOut() {
         isSignedIn = false
     }
@@ -64,6 +78,18 @@ struct RootView: View {
     /// Backend process.
     private let bankService: BankServiceProtocol
 
+    /// What the process was launched with. Empty for every build a
+    /// customer runs — literally: the default is
+    /// `LaunchOptions.fromProcess`, which reads the process's arguments
+    /// and environment in a DEBUG build ONLY and yields empty options
+    /// in Release, so the shipping binary has no credential injection
+    /// point. In DEBUG an automated driver (which can tap but cannot
+    /// type) uses it to start the first Login screen pre-filled so it
+    /// can reach Landing through a real `POST /api/login` — see
+    /// `LaunchOptions`, which carries the SCAFFOLDING(MBQD3-10) removal
+    /// marker for the whole hook.
+    private let launchOptions: LaunchOptions
+
     /// Injectable so a caller can supply a pre-built state (previews, and
     /// tests) while the view keeps `@StateObject` ownership semantics.
     /// Tests pin the transition on `RootViewState` and
@@ -82,11 +108,13 @@ struct RootView: View {
     init(
         state: RootViewState = RootViewState(),
         sessionStore: SessionStore? = nil,
-        bankService: BankServiceProtocol? = nil
+        bankService: BankServiceProtocol? = nil,
+        launchOptions: LaunchOptions = .fromProcess
     ) {
         _state = StateObject(wrappedValue: state)
         _sessionStore = StateObject(wrappedValue: sessionStore ?? SessionStore())
         self.bankService = bankService ?? BankServiceFactory.makeDefault()
+        self.launchOptions = launchOptions
     }
 
     /// The screen `body` renders, as a plain value.
@@ -116,17 +144,40 @@ struct RootView: View {
     /// `body`'s `some View` is opaque and this project takes no
     /// snapshot/inspection dependency, so without a factory `body`
     /// actually calls, no test could pin what the production Login branch
-    /// is handed. Always returns `LoginViewModel`'s empty default (empty
-    /// fields, disabled button, progressive validation hint).
+    /// is handed. Returns `LoginViewModel`'s empty default (empty fields,
+    /// disabled button, progressive validation hint) unless `prefill`
+    /// carries launch-option credentials — which only an automated
+    /// driver's launch supplies, and only for the first Login screen
+    /// (see `loginPrefill(launchOptions:hasSignedInBefore:)`).
     @MainActor
     static func makeLoginViewModel(
         bankService: BankServiceProtocol,
-        sessionStore: SessionStore
+        sessionStore: SessionStore,
+        prefill: LaunchOptions.Credentials? = nil
     ) -> LoginViewModel {
         LoginViewModel(
+            username: prefill?.username ?? "",
+            password: prefill?.password ?? "",
             bankService: bankService,
             sessionStore: sessionStore
         )
+    }
+
+    /// The credentials, if any, the Login screen `body` is about to
+    /// present should start pre-filled with.
+    ///
+    /// Launch options fill in the first Login screen only. Every Login
+    /// screen after that — the one a `401` from `GET /api/home` or a
+    /// `Log out` tap returns the customer to — starts empty, with no
+    /// error or hint showing, exactly as it does on a build nobody
+    /// handed launch options to. A pure function of its two inputs so
+    /// that rule is pinned by a test rather than by `body`, which is
+    /// opaque.
+    static func loginPrefill(
+        launchOptions: LaunchOptions,
+        hasSignedInBefore: Bool
+    ) -> LaunchOptions.Credentials? {
+        hasSignedInBefore ? nil : launchOptions.prefilledCredentials
     }
 
     /// The `LandingViewModel` the `.landing` branch of `body` renders
@@ -154,7 +205,11 @@ struct RootView: View {
             LoginView(
                 viewModel: Self.makeLoginViewModel(
                     bankService: bankService,
-                    sessionStore: sessionStore
+                    sessionStore: sessionStore,
+                    prefill: Self.loginPrefill(
+                        launchOptions: launchOptions,
+                        hasSignedInBefore: state.hasSignedInBefore
+                    )
                 ),
                 onSignIn: state.signIn
             )

@@ -81,6 +81,16 @@ end-to-end against the live backend".
 
 ## MBQD3-9 — Landing data loading (`GET /api/home`, 401, Retry, Log out)
 
+**Is `GET /api/home` live on the Mock Backend?** The contract is published
+and this client is pinned to it — `contracts/acme-mock-backend-home-v1.openapi.yaml`
+is committed, and the models the app compiles against are generated from it
+under `Generated/acme-mock-backend-home-v1/`, whose `.contractgen.json`
+records the `specSha`. Whether the endpoint is *serving* is not something
+this repo can assert the way it can for `POST /api/login` above: no request
+has been made from here (no simulator, no ability to start the Mock Backend
+process), so treat the endpoint as "contract published, liveness
+unconfirmed from this side" until a captured run says otherwise.
+
 **Is the feature reachable in a real build?** Yes, as of this change.
 `RootView`'s signed-in branch renders `LandingScreen`, which issues one
 `GET /api/home` per appearance with the token `LoginViewModel` wrote into
@@ -98,8 +108,56 @@ so the app made zero `GET /api/home` calls.
   `Retry`, the return-to-Login hop).
 - **Evidence that does NOT exist:** no run against the running Mock
   Backend on a simulator, and no screenshot of real account data,
-  the 401 bounce, or the `Retry` state.
+  the 401 bounce, or the `Retry` state. The automated environment that
+  implements these sub-tasks has file read/write and unit-test execution
+  only — no simulator, no way to start or stop the Mock Backend process,
+  no way to capture a screen — so none of §7's steps is reachable from
+  it, exactly as recorded for MBQD3-24 above.
 
-The blockers are the same three listed for MBQD3-7 above (no UI tests, no
-Mock Backend process in CI, no screenshot capture), so this story stays
-open on §7 for the same reason.
+**What this change adds towards §7:** the one blocker that *was*
+addressable from here has been removed. §7 requires the screen to be
+driven "the way a customer will: launch, type on the keyboard, tap", and
+an automated driver can tap but cannot type — so the Sign in button
+could never be enabled and no automated run could ever reach Landing.
+`Sources/App/LaunchOptions.swift` adds launch options
+(`-prefillUsername` / `-prefillPassword`, or the `PREFILL_*`
+environment variables) that fill in the two Login text fields and
+nothing else: the tap on Sign in still performs the real
+`POST /api/login`, Landing still loads from the real `GET /api/home`,
+and the prefill applies to the first Login screen only, so the empty
+form a `Log out` or a `401` returns to is still genuinely empty. No
+credential is compiled into the app.
+
+That hook is scaffolding, not product behaviour, and is marked as such:
+`SCAFFOLDING(MBQD3-10)` in `Sources/App/LaunchOptions.swift` names the
+story that deletes it (and its tests) once a captured §7 run is attached.
+It is also DEBUG-only — `LaunchOptions.fromProcess` is the single place a
+process's arguments and environment are read, and a Release build yields
+empty options unconditionally, so the shipping binary has no prefill
+injection point even though the parser is compiled and tested everywhere.
+
+**Delivery contract for the probe.** `LaunchOptions` observes exactly two
+channels, `ProcessInfo.processInfo.arguments` and `.environment`, so the
+journey's `query` must be delivered as a launch argument (the whole query
+string as one argument is understood) or as `PREFILL_USERNAME` /
+`PREFILL_PASSWORD`. A URL-shaped hand-off reaches nothing — the app
+registers no `CFBundleURLTypes` and implements no `onOpenURL`, deliberately,
+rather than add a larger affordance to the shipping binary. The journey
+percent-encodes the username's `@` as `%40` so it survives either a harness
+that decodes once before handing over or one that passes the string through
+verbatim, and a DEBUG build logs `[LaunchOptions] prefill ignored — …`
+(naming the unresolved option, never the values) when a prefill was meant
+but did not take, instead of failing later with "still on the sign-in form".
+
+`.mothership/journeys/landing-live-data.json` drives that path for a
+runtime probe — launch, screenshot Login, tap Sign in, screenshot the
+populated Landing screen, tap `Log out`, screenshot the empty Login
+screen. Those are three of the screenshots §7 asks for, and they are
+only produced where a simulator AND a running Mock Backend both exist.
+Whether that has happened is not something this repo can assert: until
+a captured run is attached, treat this section as "not verified".
+
+The remaining blockers are the ones listed for MBQD3-7 above — no Mock
+Backend process in CI and no screenshot capture in the test suite (the
+"service stopped" failure + `Retry` shot additionally needs the service
+stopped mid-run) — so this story stays open on §7.

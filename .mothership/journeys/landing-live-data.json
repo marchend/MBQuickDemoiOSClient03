@@ -1,0 +1,23 @@
+{
+  "name": "landing-live-data",
+  "demonstrates": "Signing in reaches the Landing screen, which renders the customer's accounts and recent transactions from a live GET /api/home (nothing on it is hard-coded), and the Log out bar returns the customer to an empty Login screen.",
+  "stories": ["MBQD3-9", "MBQD3-26"],
+  "query": "prefillUsername=bankuser.one%40acmebank.com&prefillPassword=Password123",
+  "steps": [
+    { "action": "wait", "seconds": 3 },
+    { "action": "assert_running" },
+    { "action": "screenshot", "label": "login" },
+    {
+      "action": "navigate",
+      "target": "the wide dark-navy 'Sign in' button below the password field",
+      "expect": "the Landing screen - a light page headed 'Welcome back,' with a customer first name under it, a list of account cards showing balances, a 'Recent Transactions' list, and a 'Log out' bar across the bottom; not the sign-in form"
+    },
+    { "action": "screenshot", "label": "landing-loaded" },
+    {
+      "action": "navigate",
+      "target": "the 'Log out' bar pinned across the very bottom of the screen",
+      "expect": "the Login screen - the Acme Bank sign-in form with an empty Username field, an empty Password field and no error or hint text"
+    },
+    { "action": "screenshot", "label": "login-after-logout" }
+  ]
+}

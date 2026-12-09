@@ -41,6 +41,20 @@ final class RootViewTests: XCTestCase {
         XCTAssertFalse(state.isSignedIn)
     }
 
+    /// `hasSignedInBefore` is what stops a launch-option prefill from
+    /// being re-applied to the Login screen a `Log out` or a `401`
+    /// returns to, so it must survive the sign-out.
+    func test_hasSignedInBefore_isFalseUntilASignIn_andStaysTrueAfterSignOut() {
+        let state = RootViewState()
+        XCTAssertFalse(state.hasSignedInBefore)
+
+        state.signIn()
+        XCTAssertTrue(state.hasSignedInBefore)
+
+        state.signOut()
+        XCTAssertTrue(state.hasSignedInBefore)
+    }
+
     /// `body` hands `LoginView(onSignIn:)` the root state's own
     /// `signIn` — invoking the Sign in action through a `LoginView` built
     /// the same way (with a stubbed service behind the view model) pins
@@ -66,15 +80,17 @@ final class RootViewTests: XCTestCase {
         XCTAssertTrue(state.isSignedIn)
     }
 
-    /// Pins `RootView.makeLoginViewModel(bankService:sessionStore:)` —
-    /// the factory the `.login` branch of `body` actually calls, extracted
-    /// for the same reason `destination(isSignedIn:)` was — so a
-    /// regression that starts pre-filling the production Login branch
-    /// fails here rather than silently passing.
+    /// Pins `RootView.makeLoginViewModel(bankService:sessionStore:prefill:)`
+    /// — the factory the `.login` branch of `body` actually calls,
+    /// extracted for the same reason `destination(isSignedIn:)` was — so
+    /// a regression that starts pre-filling the production Login branch
+    /// from anything other than an explicit launch option fails here
+    /// rather than silently passing.
     ///
-    /// The factory must always fall back to `LoginViewModel`'s empty
-    /// default (empty fields, disabled button, progressive validation
-    /// hint) — never shipping a pre-filled credential.
+    /// With no prefill — every build a customer runs — the factory must
+    /// fall back to `LoginViewModel`'s empty default (empty fields,
+    /// disabled button, progressive validation hint): no credential is
+    /// ever compiled in.
     func test_makeLoginViewModel_returnsTheEmptyDefault() {
         let viewModel = RootView.makeLoginViewModel(
             bankService: StubBankService(
@@ -86,6 +102,72 @@ final class RootViewTests: XCTestCase {
         XCTAssertTrue(viewModel.username.isEmpty)
         XCTAssertTrue(viewModel.password.isEmpty)
         XCTAssertFalse(viewModel.isSignInEnabled)
+    }
+
+    // MARK: - Launch-option prefill — SCAFFOLDING(MBQD3-10)
+
+    /// The three cases below assert the *presence* of the launch-option
+    /// hook, so they go with it: see the removal marker in
+    /// `Sources/App/LaunchOptions.swift`. The two that outlive it are
+    /// `test_makeLoginViewModel_returnsTheEmptyDefault` and
+    /// `test_loginPrefill_afterASignIn_isNil_soTheReturnToLoginIsEmpty`,
+    /// which pin the empty Login form the brief actually requires.
+
+    /// The keyboard substitute: handed launch-option credentials, the
+    /// production Login branch comes up with both fields filled and the
+    /// Sign in button enabled, so a driver that can only tap can reach
+    /// the real `POST /api/login`. The credentials come from the launch
+    /// options, never from source.
+    func test_makeLoginViewModel_withLaunchPrefill_fillsBothFields_andEnablesSignIn() {
+        let viewModel = RootView.makeLoginViewModel(
+            bankService: StubBankService(
+                signInResult: .failure(BankServiceError.transportFailure(message: "unused"))
+            ),
+            sessionStore: SessionStore(),
+            prefill: LaunchOptions.Credentials(
+                username: "bankuser.one@acmebank.com",
+                password: "Password123"
+            )
+        )
+
+        XCTAssertEqual(viewModel.username, "bankuser.one@acmebank.com")
+        XCTAssertEqual(viewModel.password, "Password123")
+        XCTAssertTrue(viewModel.isSignInEnabled)
+        XCTAssertNil(viewModel.displayMessage, "a fully prefilled form shows neither the hint nor an error")
+    }
+
+    func test_loginPrefill_onTheFirstLoginScreen_isTheLaunchOptionCredentials() {
+        let launchOptions = LaunchOptions(
+            arguments: ["/path/to/app", "-prefillUsername", "bankuser.one@acmebank.com", "-prefillPassword", "Password123"],
+            environment: [:]
+        )
+
+        XCTAssertEqual(
+            RootView.loginPrefill(launchOptions: launchOptions, hasSignedInBefore: false),
+            LaunchOptions.Credentials(username: "bankuser.one@acmebank.com", password: "Password123")
+        )
+    }
+
+    /// AC: `Log out` (and a `401`) returns the customer to Login with
+    /// both fields empty. The launch-option prefill fills the FIRST
+    /// Login screen only, so even a driver-launched build shows the
+    /// genuinely empty form after a session ends.
+    func test_loginPrefill_afterASignIn_isNil_soTheReturnToLoginIsEmpty() {
+        let launchOptions = LaunchOptions(
+            arguments: ["/path/to/app", "-prefillUsername", "bankuser.one@acmebank.com", "-prefillPassword", "Password123"],
+            environment: [:]
+        )
+
+        XCTAssertNil(RootView.loginPrefill(launchOptions: launchOptions, hasSignedInBefore: true))
+    }
+
+    /// Without launch options there is nothing to prefill with, before
+    /// or after a sign-in.
+    func test_loginPrefill_withoutLaunchOptions_isAlwaysNil() {
+        let launchOptions = LaunchOptions(arguments: ["/path/to/app"], environment: [:])
+
+        XCTAssertNil(RootView.loginPrefill(launchOptions: launchOptions, hasSignedInBefore: false))
+        XCTAssertNil(RootView.loginPrefill(launchOptions: launchOptions, hasSignedInBefore: true))
     }
 
     func test_destination_whenSignedOut_isLogin() {

@@ -57,6 +57,56 @@ re-run `xcodegen generate`. Note that a bare `//` starts a comment in
 xcconfig syntax, so write `://` as `:/$()/` (the empty `$()` macro expands
 to nothing), e.g. `BASE_URL = https:/$()/demo.acmebank.example.com`.
 
+## Driving the app without typing (DEBUG builds only)
+
+An automated driver (and the runtime probe that captures the screenshots in
+`.mothership/journeys/`) can tap the screen but cannot type on the
+simulator's keyboard, and the Sign in button stays disabled until both
+fields are filled — so without a hook nothing automated can get past Login.
+Two launch options fill in the Login form, and nothing else: the tap on
+Sign in still performs the real `POST /api/login`, and Landing still loads
+from the real `GET /api/home`.
+
+```
+xcrun simctl launch booted com.acmebank.mbquickdemoiosclient03 \
+  -prefillUsername bankuser.one@acmebank.com -prefillPassword Password123
+```
+
+`--prefillUsername=…`, a single unflagged
+`prefillUsername=…&prefillPassword=…` query-style argument, and the
+`PREFILL_USERNAME` / `PREFILL_PASSWORD` environment variables work too (see
+`Sources/App/LaunchOptions.swift`). A `-`/`--` flag is one option, so an `&`
+inside its value belongs to the value; only the unflagged query form is
+split on `&`. No credential is compiled into the app: with neither option
+supplied — every build a customer runs — the Login form starts empty, and it
+is also empty again after a `Log out` or a `401`, because the prefill
+applies to the first Login screen only.
+
+**Debug-only.** `LaunchOptions.fromProcess` is the one place the process's
+arguments and environment are read, and it is `#if DEBUG`: a Release build
+yields empty options unconditionally, so a customer's binary has no prefill
+injection point. The hook is scaffolding — `SCAFFOLDING(MBQD3-10)` in
+`Sources/App/LaunchOptions.swift` names the story that deletes it once the
+brief's §7 captured run exists.
+
+**Delivery contract (what a probe harness must do).** `LaunchOptions` can
+observe exactly two channels: `ProcessInfo.processInfo.arguments` and
+`ProcessInfo.processInfo.environment`. The `query` field in
+`.mothership/journeys/landing-live-data.json` must therefore be handed over
+as a **launch argument** (the `simctl launch` shape above — the whole query
+string as one argument is understood) or as the two environment variables.
+A URL-shaped hand-off reaches nothing: the app registers no
+`CFBundleURLTypes` in `Sources/App/Info.plist` and implements no
+`onOpenURL`, and that is deliberate — a custom URL scheme would add a
+second, larger affordance to the shipping binary. Values in the query form
+are percent-decoded once, which is why the journey writes the username's
+`@` as `%40`: that survives both a harness that decodes before handing over
+and one that passes the string through verbatim. When a prefill is meant
+but does not take, a DEBUG build logs
+`[LaunchOptions] prefill ignored — …` naming the option that failed to
+resolve (never the values) rather than leaving the run to fail later with
+"still on the sign-in form".
+
 ## CI
 
 `.github/workflows/ios-build.yml` runs `xcodegen generate && xcodebuild test`
