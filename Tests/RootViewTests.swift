@@ -55,6 +55,48 @@ final class RootViewTests: XCTestCase {
         XCTAssertTrue(state.isSignedIn)
     }
 
+    /// Pins `RootView.makeLoginViewModel(bankService:sessionStore:)` —
+    /// the factory the `.login` branch of `body` actually calls, extracted
+    /// for the same reason `destination(isSignedIn:)` was — so removing
+    /// the pre-fill from the production path fails here rather than
+    /// silently passing.
+    ///
+    /// Debug: the one-tap probe reaches Landing with a single tap on Sign
+    /// in, which only fires a request if the button is already enabled on
+    /// launch, so the returned view model must carry the Mock Backend's
+    /// one hard-coded demo customer
+    /// (`contracts/acme-mock-backend-api-v1.openapi.yaml`'s request
+    /// example) and report `isSignInEnabled`.
+    ///
+    /// Release: that pre-fill is scaffolding, not shipped behaviour — the
+    /// factory must fall back to `LoginViewModel`'s empty default so no
+    /// password literal reaches a Release binary.
+    ///
+    /// This assertion is paired with `RootView`'s
+    /// `SCAFFOLDING(UNTRACKED)` block, NOT with product behaviour:
+    /// whoever removes the demo credentials deletes the Debug half of
+    /// this test in the same change. (The removing ticket is unconfirmed
+    /// — `MBQD3-23` is already assigned to retiring the superseded
+    /// `Generated/acme-mock-backend-api-v1/` tree; see the source tag.)
+    func test_makeLoginViewModel_matchesTheConfigurationsPreFillPolicy() {
+        let viewModel = RootView.makeLoginViewModel(
+            bankService: StubBankService(
+                signInResult: .failure(BankServiceError.transportFailure(message: "unused"))
+            ),
+            sessionStore: SessionStore()
+        )
+
+        #if DEBUG
+        XCTAssertEqual(viewModel.username, "bankuser.one@acmebank.com")
+        XCTAssertEqual(viewModel.password, "Password123")
+        XCTAssertTrue(viewModel.isSignInEnabled)
+        #else
+        XCTAssertTrue(viewModel.username.isEmpty)
+        XCTAssertTrue(viewModel.password.isEmpty)
+        XCTAssertFalse(viewModel.isSignInEnabled)
+        #endif
+    }
+
     func test_destination_whenSignedOut_isLogin() {
         guard case .login = RootView.destination(isSignedIn: false) else {
             return XCTFail("Expected .login while signed out")
