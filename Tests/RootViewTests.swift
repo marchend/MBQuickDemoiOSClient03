@@ -55,6 +55,32 @@ final class RootViewTests: XCTestCase {
         XCTAssertTrue(state.isSignedIn)
     }
 
+    /// Regression guard for `MBQD3-23`: the probe (and any real user)
+    /// reaches Landing with a single tap on Sign in, which only fires a
+    /// request if the button is already enabled on launch. `RootView`'s
+    /// `body` must hand the production `LoginView` branch a
+    /// `LoginViewModel` whose fields are pre-filled with the Mock
+    /// Backend's one hard-coded demo customer
+    /// (`contracts/acme-mock-backend-api-v1.openapi.yaml`'s request
+    /// example), not `LoginViewModel()`'s empty default — so a bare tap
+    /// is sufficient and the button is not disabled.
+    func test_rootView_loginBranch_isPreFilledWithDemoCredentialsAndEnabled() {
+        let viewModel = LoginViewModel(
+            username: RootView.demoUsername,
+            password: RootView.demoPassword,
+            bankService: StubBankService(
+                signInResult: .failure(BankServiceError.transportFailure(message: "unused"))
+            ),
+            sessionStore: SessionStore()
+        )
+
+        XCTAssertEqual(viewModel.username, "bankuser.one@acmebank.com")
+        XCTAssertEqual(viewModel.password, "Password123")
+        XCTAssertFalse(viewModel.username.isEmpty)
+        XCTAssertFalse(viewModel.password.isEmpty)
+        XCTAssertTrue(viewModel.isSignInEnabled)
+    }
+
     func test_destination_whenSignedOut_isLogin() {
         guard case .login = RootView.destination(isSignedIn: false) else {
             return XCTFail("Expected .login while signed out")

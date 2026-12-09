@@ -93,11 +93,29 @@ struct RootView: View {
         isSignedIn ? .landing(LandingSampleData.sample) : .login
     }
 
+    /// The Mock Backend (`MBQuickDemoMockBackend03`) serves exactly one
+    /// hard-coded demo customer, whose credentials are published as the
+    /// request example in `contracts/acme-mock-backend-api-v1.openapi.yaml`.
+    /// Pre-filling them here — at the composition root, not inside
+    /// `LoginViewModel`'s own default initializer — enables the Sign in
+    /// button immediately on launch, so a single tap fires a real
+    /// `POST /api/login` against the live Mock Backend and reliably reaches
+    /// Landing (MBQD3-23). `LoginViewModel()`'s bare default (empty fields,
+    /// disabled button, progressive validation hint) stays untouched for
+    /// every other caller, including `LoginViewTests`.
+    static let demoUsername = "bankuser.one@acmebank.com"
+    static let demoPassword = "Password123"
+
     var body: some View {
         switch Self.destination(isSignedIn: state.isSignedIn) {
         case .login:
             LoginView(
-                viewModel: LoginViewModel(bankService: bankService, sessionStore: sessionStore),
+                viewModel: LoginViewModel(
+                    username: Self.demoUsername,
+                    password: Self.demoPassword,
+                    bankService: bankService,
+                    sessionStore: sessionStore
+                ),
                 onSignIn: state.signIn
             )
         case .landing(let content):
