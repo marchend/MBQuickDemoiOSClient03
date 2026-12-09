@@ -144,8 +144,8 @@ Tests/
   `Config/*.xcconfig` and exposed via `Info.plist`'s `API_BASE_URL` key, with
   an ATS exception for local plaintext HTTP (implemented). `BankServiceProtocol`
   + `URLSessionBankService` call `POST /api/login` (wired to Login's Sign in
-  button) and `GET /api/home` (not yet called by a screen) against the Mock
-  Backend.
+  button) and `GET /api/home` (wired to `LandingScreen`'s one-per-appearance
+  load and its `Retry`) against the Mock Backend.
 - **Session** — `SessionStore`, an in-memory `@MainActor` observable holding
   token + first name; does not survive relaunch, no Keychain/UserDefaults
   persistence. `LoginViewModel` writes to it on a successful sign-in

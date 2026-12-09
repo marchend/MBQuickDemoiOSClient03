@@ -8,7 +8,7 @@ import XCTest
 ///    (`availableCredit` present only on the CREDIT account, `currency`
 ///    absent from exactly that one) the Landing screen has to survive.
 /// 2. A payload that no longer matches
-///    `Generated/acme-bff-login-v1/` — contract drift — still maps to
+///    `Generated/acme-mock-backend-home-v1/` — contract drift — still maps to
 ///    `.transportFailure`, but with the offending field preserved in the
 ///    diagnostics-only `message` instead of collapsed into "Unable to parse
 ///    the server's response."
