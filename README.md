@@ -57,6 +57,29 @@ re-run `xcodegen generate`. Note that a bare `//` starts a comment in
 xcconfig syntax, so write `://` as `:/$()/` (the empty `$()` macro expands
 to nothing), e.g. `BASE_URL = https:/$()/demo.acmebank.example.com`.
 
+## Driving the app without typing
+
+An automated driver (and the runtime probe that captures the screenshots in
+`.mothership/journeys/`) can tap the screen but cannot type on the
+simulator's keyboard, and the Sign in button stays disabled until both
+fields are filled — so without a hook nothing automated can get past Login.
+Two launch options fill in the Login form, and nothing else: the tap on
+Sign in still performs the real `POST /api/login`, and Landing still loads
+from the real `GET /api/home`.
+
+```
+xcrun simctl launch booted com.acmebank.mbquickdemoiosclient03 \
+  -prefillUsername bankuser.one@acmebank.com -prefillPassword Password123
+```
+
+`--prefillUsername=…`, a `prefillUsername=…&prefillPassword=…` query-style
+argument, and the `PREFILL_USERNAME` / `PREFILL_PASSWORD` environment
+variables work too (see `Sources/App/LaunchOptions.swift`). No credential is
+compiled into the app: with neither option supplied — every build a customer
+runs — the Login form starts empty, and it is also empty again after a
+`Log out` or a `401`, because the prefill applies to the first Login screen
+only.
+
 ## CI
 
 `.github/workflows/ios-build.yml` runs `xcodegen generate && xcodebuild test`

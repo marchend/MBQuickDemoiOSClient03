@@ -45,6 +45,9 @@ Sources/App/
   RootView.swift               # Login/Landing switch on a @StateObject
                                # RootViewState flag, flipped by a real
                                # POST /api/login success (implemented)
+  LaunchOptions.swift          # launch-arg/query Login-prefill hook: lets a
+                               # driver that taps but cannot type reach
+                               # Landing via the REAL sign-in (implemented)
   Info.plist                  # API_BASE_URL ($(BASE_URL)), ATS exception,
                                # portrait-only orientation (implemented)
   PrivacyInfo.xcprivacy       # privacy manifest stub (implemented)
@@ -110,24 +113,21 @@ Sources/Features/Landing/
                                # 401 + Log out session exit (implemented)
 Tests/
   ConfigurationTests.swift           # BASE_URL -> API_BASE_URL chain (implemented)
-  ContractModelsTests.swift          # generated types compile + round-trip
-                                     # (implemented)
+  ContractModelsTests.swift          # generated types round-trip (implemented)
   DesignSystem/                      # Colors + logo geometry tests (implemented)
-  Networking/                        # StubBankService, StubURLProtocol,
-                                      # date-decoding + error-mapping tests
-                                      # (implemented)
+  Networking/                        # StubBankService, StubURLProtocol, date
+                                     # decoding + error mapping (implemented)
   Session/                           # SessionStore tests (implemented)
-  LandingFormattingTests.swift        # currency/date/account/initials
-                                      # formatting tests (implemented)
-  LandingViewTests.swift              # derived section/row-text + colour
-                                      # assertions
-                                      # (implemented)
+  LandingFormattingTests.swift       # currency/date/account/initials (implemented)
+  LandingViewTests.swift             # derived section/row text + colours
   Features/Login/                    # LoginViewModel + onSignIn-tap tests
-                                      # (implemented)
-  Features/Landing/                  # LandingViewModel + LandingScreen
-                                      # tests (implemented)
-  RootViewTests.swift                 # RootViewState + destination(_:)
-                                      # switch tests (implemented)
+  Features/Landing/                  # LandingViewModel + LandingScreen tests
+  LaunchOptionsTests.swift           # launch-option parsing (implemented)
+  RootViewTests.swift                # RootViewState, destination(_:), the
+                                     # Login prefill gate (implemented)
+.mothership/journeys/
+  landing-live-data.json      # runtime-probe journey: sign in -> live Landing
+                              # -> Log out -> empty Login, screenshot each
 ```
 
 ## Planned architecture (from docs/bootstrap.md)

@@ -98,8 +98,35 @@ so the app made zero `GET /api/home` calls.
   `Retry`, the return-to-Login hop).
 - **Evidence that does NOT exist:** no run against the running Mock
   Backend on a simulator, and no screenshot of real account data,
-  the 401 bounce, or the `Retry` state.
+  the 401 bounce, or the `Retry` state. The automated environment that
+  implements these sub-tasks has file read/write and unit-test execution
+  only — no simulator, no way to start or stop the Mock Backend process,
+  no way to capture a screen — so none of §7's steps is reachable from
+  it, exactly as recorded for MBQD3-24 above.
 
-The blockers are the same three listed for MBQD3-7 above (no UI tests, no
-Mock Backend process in CI, no screenshot capture), so this story stays
-open on §7 for the same reason.
+**What this change adds towards §7:** the one blocker that *was*
+addressable from here has been removed. §7 requires the screen to be
+driven "the way a customer will: launch, type on the keyboard, tap", and
+an automated driver can tap but cannot type — so the Sign in button
+could never be enabled and no automated run could ever reach Landing.
+`Sources/App/LaunchOptions.swift` adds launch options
+(`-prefillUsername` / `-prefillPassword`, or the `PREFILL_*`
+environment variables) that fill in the two Login text fields and
+nothing else: the tap on Sign in still performs the real
+`POST /api/login`, Landing still loads from the real `GET /api/home`,
+and the prefill applies to the first Login screen only, so the empty
+form a `Log out` or a `401` returns to is still genuinely empty. No
+credential is compiled into the app.
+
+`.mothership/journeys/landing-live-data.json` drives that path for a
+runtime probe — launch, screenshot Login, tap Sign in, screenshot the
+populated Landing screen, tap `Log out`, screenshot the empty Login
+screen. Those are three of the screenshots §7 asks for, and they are
+only produced where a simulator AND a running Mock Backend both exist.
+Whether that has happened is not something this repo can assert: until
+a captured run is attached, treat this section as "not verified".
+
+The remaining blockers are the ones listed for MBQD3-7 above — no Mock
+Backend process in CI and no screenshot capture in the test suite (the
+"service stopped" failure + `Retry` shot additionally needs the service
+stopped mid-run) — so this story stays open on §7.
