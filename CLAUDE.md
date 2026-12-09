@@ -45,9 +45,9 @@ Sources/App/
   RootView.swift               # Login/Landing switch on a @StateObject
                                # RootViewState flag, flipped by a real
                                # POST /api/login success (implemented)
-  LaunchOptions.swift          # launch-arg/query Login-prefill hook: lets a
-                               # driver that taps but cannot type reach
-                               # Landing via the REAL sign-in (implemented)
+  LaunchOptions.swift          # DEBUG-only Login-prefill hook: lets a
+                               # tap-only driver reach Landing via the REAL
+                               # sign-in; SCAFFOLDING(MBQD3-10) (implemented)
   Info.plist                  # API_BASE_URL ($(BASE_URL)), ATS exception,
                                # portrait-only orientation (implemented)
   PrivacyInfo.xcprivacy       # privacy manifest stub (implemented)
@@ -119,9 +119,9 @@ Tests/
                                      # decoding + error mapping (implemented)
   Session/                           # SessionStore tests (implemented)
   LandingFormattingTests.swift       # currency/date/account/initials (implemented)
-  LandingViewTests.swift             # derived section/row text + colours
-  Features/Login/                    # LoginViewModel + onSignIn-tap tests
-  Features/Landing/                  # LandingViewModel + LandingScreen tests
+  LandingViewTests.swift             # derived text + colours (implemented)
+  Features/Login/                    # LoginViewModel tests (implemented)
+  Features/Landing/                  # LandingViewModel + Screen (implemented)
   LaunchOptionsTests.swift           # launch-option parsing (implemented)
   RootViewTests.swift                # RootViewState, destination(_:), the
                                      # Login prefill gate (implemented)

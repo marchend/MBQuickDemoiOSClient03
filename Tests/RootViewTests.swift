@@ -104,6 +104,15 @@ final class RootViewTests: XCTestCase {
         XCTAssertFalse(viewModel.isSignInEnabled)
     }
 
+    // MARK: - Launch-option prefill — SCAFFOLDING(MBQD3-10)
+
+    /// The three cases below assert the *presence* of the launch-option
+    /// hook, so they go with it: see the removal marker in
+    /// `Sources/App/LaunchOptions.swift`. The two that outlive it are
+    /// `test_makeLoginViewModel_returnsTheEmptyDefault` and
+    /// `test_loginPrefill_afterASignIn_isNil_soTheReturnToLoginIsEmpty`,
+    /// which pin the empty Login form the brief actually requires.
+
     /// The keyboard substitute: handed launch-option credentials, the
     /// production Login branch comes up with both fields filled and the
     /// Sign in button enabled, so a driver that can only tap can reach

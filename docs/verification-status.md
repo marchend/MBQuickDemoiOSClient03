@@ -81,6 +81,16 @@ end-to-end against the live backend".
 
 ## MBQD3-9 — Landing data loading (`GET /api/home`, 401, Retry, Log out)
 
+**Is `GET /api/home` live on the Mock Backend?** The contract is published
+and this client is pinned to it — `contracts/acme-mock-backend-home-v1.openapi.yaml`
+is committed, and the models the app compiles against are generated from it
+under `Generated/acme-mock-backend-home-v1/`, whose `.contractgen.json`
+records the `specSha`. Whether the endpoint is *serving* is not something
+this repo can assert the way it can for `POST /api/login` above: no request
+has been made from here (no simulator, no ability to start the Mock Backend
+process), so treat the endpoint as "contract published, liveness
+unconfirmed from this side" until a captured run says otherwise.
+
 **Is the feature reachable in a real build?** Yes, as of this change.
 `RootView`'s signed-in branch renders `LandingScreen`, which issues one
 `GET /api/home` per appearance with the token `LoginViewModel` wrote into
@@ -117,6 +127,27 @@ nothing else: the tap on Sign in still performs the real
 and the prefill applies to the first Login screen only, so the empty
 form a `Log out` or a `401` returns to is still genuinely empty. No
 credential is compiled into the app.
+
+That hook is scaffolding, not product behaviour, and is marked as such:
+`SCAFFOLDING(MBQD3-10)` in `Sources/App/LaunchOptions.swift` names the
+story that deletes it (and its tests) once a captured §7 run is attached.
+It is also DEBUG-only — `LaunchOptions.fromProcess` is the single place a
+process's arguments and environment are read, and a Release build yields
+empty options unconditionally, so the shipping binary has no prefill
+injection point even though the parser is compiled and tested everywhere.
+
+**Delivery contract for the probe.** `LaunchOptions` observes exactly two
+channels, `ProcessInfo.processInfo.arguments` and `.environment`, so the
+journey's `query` must be delivered as a launch argument (the whole query
+string as one argument is understood) or as `PREFILL_USERNAME` /
+`PREFILL_PASSWORD`. A URL-shaped hand-off reaches nothing — the app
+registers no `CFBundleURLTypes` and implements no `onOpenURL`, deliberately,
+rather than add a larger affordance to the shipping binary. The journey
+percent-encodes the username's `@` as `%40` so it survives either a harness
+that decodes once before handing over or one that passes the string through
+verbatim, and a DEBUG build logs `[LaunchOptions] prefill ignored — …`
+(naming the unresolved option, never the values) when a prefill was meant
+but did not take, instead of failing later with "still on the sign-in form".
 
 `.mothership/journeys/landing-live-data.json` drives that path for a
 runtime probe — launch, screenshot Login, tap Sign in, screenshot the

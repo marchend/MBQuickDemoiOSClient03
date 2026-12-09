@@ -79,10 +79,15 @@ struct RootView: View {
     private let bankService: BankServiceProtocol
 
     /// What the process was launched with. Empty for every build a
-    /// customer runs; an automated driver (which can tap but not type)
-    /// uses it to start the first Login screen pre-filled so it can
-    /// reach Landing through a real `POST /api/login` — see
-    /// `LaunchOptions`.
+    /// customer runs — literally: the default is
+    /// `LaunchOptions.fromProcess`, which reads the process's arguments
+    /// and environment in a DEBUG build ONLY and yields empty options
+    /// in Release, so the shipping binary has no credential injection
+    /// point. In DEBUG an automated driver (which can tap but cannot
+    /// type) uses it to start the first Login screen pre-filled so it
+    /// can reach Landing through a real `POST /api/login` — see
+    /// `LaunchOptions`, which carries the SCAFFOLDING(MBQD3-10) removal
+    /// marker for the whole hook.
     private let launchOptions: LaunchOptions
 
     /// Injectable so a caller can supply a pre-built state (previews, and
@@ -104,7 +109,7 @@ struct RootView: View {
         state: RootViewState = RootViewState(),
         sessionStore: SessionStore? = nil,
         bankService: BankServiceProtocol? = nil,
-        launchOptions: LaunchOptions = LaunchOptions()
+        launchOptions: LaunchOptions = .fromProcess
     ) {
         _state = StateObject(wrappedValue: state)
         _sessionStore = StateObject(wrappedValue: sessionStore ?? SessionStore())

@@ -31,6 +31,36 @@ import Foundation
 /// prefillUsername=name@acmebank.com&prefillPassword=secret
 /// PREFILL_USERNAME / PREFILL_PASSWORD in the environment
 /// ```
+///
+/// A `-`/`--` flag is always exactly ONE option, so everything after its
+/// first `=` is the value: `--prefillPassword=a&b` is the password
+/// `a&b`. Only an unflagged argument is read as a query string and split
+/// on `&`.
+///
+/// **Delivery contract.** The only channels this type can observe are
+/// `ProcessInfo.processInfo.arguments` and `.environment`, so a driver
+/// MUST hand its options over as launch arguments or environment
+/// variables (`xcrun simctl launch booted <bundle id> …`). A URL-shaped
+/// hand-off reaches nothing: the app registers no `CFBundleURLTypes` in
+/// `Sources/App/Info.plist` and implements no `onOpenURL`, deliberately
+/// — a custom URL scheme would add a second, larger affordance to the
+/// shipping binary, which is the opposite of what this hook is being
+/// kept to. See README.md, "Driving the app without typing".
+///
+/// **SCAFFOLDING(MBQD3-10)** — this file, `Tests/LaunchOptionsTests.swift`
+/// and the prefill cases in `Tests/RootViewTests.swift` are a test-driver
+/// affordance, not product behaviour. They exist so the brief's §7
+/// runtime probe can reach Landing (docs/verification-status.md).
+/// MBQD3-10, the story that owns the §7 end-to-end walkthrough, deletes
+/// them once a captured run is attached; if its scope turns out not to
+/// cover §7, whoever confirms that inherits this marker.
+///
+/// Until then the hook is reachable in DEBUG builds only:
+/// `fromProcess` is the single place a process's launch arguments are
+/// ever read, and it yields empty options in a Release build, so the
+/// customer's binary has no prefill injection point at all. The parser
+/// itself stays compiled and unit-tested in every configuration — it is
+/// the *application* of a prefill that is gated, not the parsing.
 struct LaunchOptions: Equatable {
     /// Launch-option key carrying the username to pre-fill.
     static let usernameKey = "prefillUsername"
@@ -54,10 +84,30 @@ struct LaunchOptions: Equatable {
     /// leave the Sign in button disabled anyway.
     let prefilledCredentials: Credentials?
 
-    init(
-        arguments: [String] = ProcessInfo.processInfo.arguments,
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) {
+    /// What the running process was launched with — and the one gate
+    /// that keeps this affordance out of the build a customer runs.
+    ///
+    /// DEBUG: the real launch arguments and environment, so the §7
+    /// runtime probe (and an engineer on the command line) still works.
+    /// RELEASE: empty, unconditionally — no argument and no environment
+    /// variable can pre-fill the Login form of a shipped banking app,
+    /// because nothing in that binary ever reads them.
+    ///
+    /// This is the ONLY place `ProcessInfo` is touched; `init` takes
+    /// both inputs explicitly so the parser below stays pure and
+    /// testable in every configuration.
+    static var fromProcess: LaunchOptions {
+        #if DEBUG
+        return LaunchOptions(
+            arguments: ProcessInfo.processInfo.arguments,
+            environment: ProcessInfo.processInfo.environment
+        )
+        #else
+        return LaunchOptions(arguments: [], environment: [:])
+        #endif
+    }
+
+    init(arguments: [String], environment: [String: String]) {
         let parsed = Self.values(in: arguments)
         let username = parsed[Self.usernameKey] ?? environment[Self.usernameEnvironmentKey]
         let password = parsed[Self.passwordKey] ?? environment[Self.passwordEnvironmentKey]
@@ -70,6 +120,16 @@ struct LaunchOptions: Equatable {
         } else {
             prefilledCredentials = nil
         }
+
+        #if DEBUG
+        // Diagnostics over silence: a launch that meant to pre-fill and
+        // did not otherwise lands on an unattended run as "the Sign in
+        // button is still disabled and nobody knows why".
+        if prefilledCredentials == nil,
+           let diagnostic = Self.unappliedPrefillDiagnostic(arguments: arguments, environment: environment) {
+            print("[LaunchOptions] prefill ignored — \(diagnostic)")
+        }
+        #endif
     }
 
     // MARK: - Parsing
@@ -84,21 +144,34 @@ struct LaunchOptions: Equatable {
             let argument = arguments[index]
             index += 1
 
+            let isFlag = argument.hasPrefix("-")
             let token = name(ofFlag: argument)
 
-            // `key=value`, `--key=value`, or a whole `a=1&b=2` query
-            // string (with or without a leading `?`).
             if token.contains("=") {
-                for (key, value) in pairs(inQuery: token) {
-                    values[key] = value
+                if isFlag {
+                    // `-key=value` / `--key=value` is exactly one
+                    // option, so everything after the first `=` is the
+                    // value, `&` included. Splitting flags on `&` too
+                    // silently truncated `--prefillPassword=a&b` to the
+                    // password `a` and dropped a stray `b` pair.
+                    if let (key, value) = pair(in: token) {
+                        values[key] = value
+                    }
+                } else {
+                    // An unflagged argument is a whole `a=1&b=2` query
+                    // string (with or without a leading `?`) — the
+                    // shape a driver's `query` hook produces.
+                    for (key, value) in pairs(inQuery: token) {
+                        values[key] = value
+                    }
                 }
                 continue
             }
 
-            // `-key value`: only for an argument that actually looked
-            // like a flag, and only when the next argument is a value
-            // rather than the following flag.
-            guard token != argument, index < arguments.count else { continue }
+            // `-key value`: only for an argument that actually was a
+            // flag, and only when the next argument is a value rather
+            // than the following flag.
+            guard isFlag, index < arguments.count else { continue }
             let next = arguments[index]
             guard !next.hasPrefix("-") else { continue }
             values[token] = next
@@ -123,21 +196,69 @@ struct LaunchOptions: Equatable {
         return token
     }
 
-    /// Splits `a=1&b=2` into its pairs, percent-decoding each value so a
-    /// username written `name%40acmebank.com` in a URL-shaped option
-    /// arrives as `name@acmebank.com`. Pairs with an empty key or value
-    /// are dropped — they cannot enable the Sign in button.
+    /// Splits `a=1&b=2` into its pairs. Only ever applied to an
+    /// unflagged, query-shaped argument — never to a `-`/`--` flag,
+    /// whose value may legitimately contain `&`.
     private static func pairs(inQuery query: String) -> [(String, String)] {
-        query.split(separator: "&").compactMap { pair -> (String, String)? in
-            let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            guard parts.count == 2 else { return nil }
+        query.split(separator: "&").compactMap { pair(in: String($0)) }
+    }
 
-            let key = String(parts[0])
-            let rawValue = String(parts[1])
-            let value = rawValue.removingPercentEncoding ?? rawValue
-            guard !key.isEmpty, !value.isEmpty else { return nil }
+    /// One `key=value`, percent-decoding the value so a username written
+    /// `name%40acmebank.com` in a URL-shaped option arrives as
+    /// `name@acmebank.com`. `nil` for an empty key or value — neither
+    /// can enable the Sign in button.
+    private static func pair(in token: String) -> (String, String)? {
+        let parts = token.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return nil }
 
-            return (key, value)
-        }
+        let key = String(parts[0])
+        let rawValue = String(parts[1])
+        let value = rawValue.removingPercentEncoding ?? rawValue
+        guard !key.isEmpty, !value.isEmpty else { return nil }
+
+        return (key, value)
+    }
+
+    // MARK: - Diagnostics
+
+    /// One log-safe line saying why a launch that clearly MEANT to
+    /// pre-fill the Login form did not, or `nil` when nothing in the
+    /// arguments or the environment mentions prefilling at all — the
+    /// customer case, and every unrelated Xcode/XCTest argument.
+    ///
+    /// Same diagnostics-over-silence pattern as
+    /// `URLSessionBankService.decode`'s contract-drift line, and it
+    /// costs the customer build nothing: the only caller is inside
+    /// `#if DEBUG`.
+    ///
+    /// Names keys and never values — the two values this app's options
+    /// carry are a username and a password.
+    static func unappliedPrefillDiagnostic(
+        arguments: [String],
+        environment: [String: String]
+    ) -> String? {
+        let mentionsPrefill = arguments.contains { $0.lowercased().contains("prefill") }
+            || environment.keys.contains { $0.hasPrefix("PREFILL_") }
+        guard mentionsPrefill else { return nil }
+
+        let parsed = values(in: arguments)
+        let resolvedUsername = parsed[usernameKey] ?? environment[usernameEnvironmentKey] ?? ""
+        let resolvedPassword = parsed[passwordKey] ?? environment[passwordEnvironmentKey] ?? ""
+
+        let missing = [
+            resolvedUsername.isEmpty ? "\(usernameKey) (or \(usernameEnvironmentKey))" : nil,
+            resolvedPassword.isEmpty ? "\(passwordKey) (or \(passwordEnvironmentKey))" : nil
+        ].compactMap { $0 }
+        guard !missing.isEmpty else { return nil }
+
+        return """
+            a launch option mentioned prefilling but the Login form was left empty, so Sign in \
+            stays disabled — no non-empty value resolved for \(missing.joined(separator: " and ")). \
+            Accepted shapes: `-\(usernameKey) <value>`, `--\(usernameKey)=<value>`, one unflagged \
+            `\(usernameKey)=<value>&\(passwordKey)=<value>` argument, or \
+            \(usernameEnvironmentKey)/\(passwordEnvironmentKey) in the environment. Launch options \
+            reach the app only as arguments or environment variables — a URL is not a channel this \
+            app observes. Values are never logged.
+            """
     }
 }
