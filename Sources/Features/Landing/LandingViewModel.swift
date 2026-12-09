@@ -78,6 +78,10 @@ final class LandingViewModel: ObservableObject {
     ///
     /// Guarded single-flight: a call made while one is already in flight
     /// returns immediately without touching `state` or the service.
+    ///
+    /// Session-guarded too: if the session ends while the request is
+    /// suspended (a `Log out` tap during the spinner), the response is
+    /// dropped instead of written - see `isStillCurrent(_:)`.
     func load() async {
         guard !isLoadInFlight else { return }
         isLoadInFlight = true
@@ -94,17 +98,41 @@ final class LandingViewModel: ObservableObject {
 
         do {
             let response = try await bankService.loadHome(token: token)
+            guard isStillCurrent(token) else { return }
             state = .loaded(LandingContent(apiHomeResponse: response))
         } catch BankServiceError.unauthorized {
+            guard isStillCurrent(token) else { return }
             sessionStore.signOut()
             state = .unauthorized
         } catch {
+            guard isStillCurrent(token) else { return }
             // Covers `BankServiceError.transportFailure` (including any
             // decode failure) and anything else that isn't a 401 \u2014 the
             // pinned copy makes no distinction beyond "not a session
             // problem".
             state = .failed
         }
+    }
+
+    /// Whether the session that `load()` started with is still the one
+    /// the store holds.
+    ///
+    /// `load()` suspends across `bankService.loadHome`, and the main
+    /// actor is free for the whole of that window: a `Log out` tap (or
+    /// any other `signOut()`) can land while the request is in flight.
+    /// Without this check the resuming continuation would overwrite the
+    /// `.unauthorized` state that `logOut()` just set with `.loaded` or
+    /// `.failed`, i.e. a signed-out session showing a populated Landing
+    /// screen. The single-flight guard does not cover this: it stops a
+    /// second request, not a state write from a request whose session
+    /// has since been discarded.
+    ///
+    /// A `nil` token (signed out) and a different token (signed out and
+    /// back in while suspended) both mean the same thing here: this
+    /// response belongs to a session nobody is looking at any more, so
+    /// its result is dropped rather than published.
+    private func isStillCurrent(_ token: String) -> Bool {
+        sessionStore.token == token
     }
 
     /// What the `Retry` button calls. A thin re-invocation of `load()` \u2014
@@ -128,7 +156,8 @@ final class LandingViewModel: ObservableObject {
 // MARK: - `ApiHomeGet200Response` -> `LandingContent` mapping
 
 /// The one place `GET /api/home`'s wire names
-/// (`Generated/acme-bff-login-v1/`'s `Customer`/`Account`/`Transaction`)
+/// (`Generated/acme-mock-backend-home-v1/`'s
+/// `Customer`/`Account`/`Transaction`)
 /// become Landing's display names \u2014 see `LandingModels.swift`'s header
 /// comment for the exact translation table this follows. Preserves the
 /// service's array order for both `accounts` and `recentTransactions`;

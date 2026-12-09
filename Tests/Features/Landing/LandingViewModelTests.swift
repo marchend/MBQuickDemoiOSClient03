@@ -198,6 +198,57 @@ final class LandingViewModelTests: XCTestCase {
         XCTAssertEqual(service.loadHomeCallCount, 1)
     }
 
+    // MARK: - Mid-flight session exit
+
+    /// A `Log out` tapped during the spinner wins: the `200` that lands
+    /// afterwards belongs to a discarded session, so it must not
+    /// overwrite `.unauthorized` with a populated screen.
+    func test_logOutDuringAnInFlightLoad_isNotOverwrittenByTheLateSuccess() async {
+        let service = GateKeptHomeService()
+        let sessionStore = SessionStore()
+        sessionStore.signIn(token: "mock-token-cust-1002", customerFirstName: "Bankuser")
+        let viewModel = LandingViewModel(bankService: service, sessionStore: sessionStore)
+
+        let firstCall = Task { await viewModel.load() }
+        await service.waitUntilLoadHomeStarted()
+
+        // Tapped while the request is still suspended inside the stub.
+        viewModel.logOut()
+
+        service.release()
+        await firstCall.value
+
+        guard case .unauthorized = viewModel.state else {
+            return XCTFail("expected the signed-out state to survive the late response, got \(viewModel.state)")
+        }
+        XCTAssertNil(sessionStore.token)
+    }
+
+    /// Same clobber on the error path: a failure arriving after the
+    /// session ended must not replace `.unauthorized` with `.failed`
+    /// (which renders a `Retry` button for a session that is gone).
+    func test_logOutDuringAnInFlightLoad_isNotOverwrittenByTheLateFailure() async {
+        let service = GateKeptHomeService(
+            errorToThrow: BankServiceError.transportFailure(message: "offline")
+        )
+        let sessionStore = SessionStore()
+        sessionStore.signIn(token: "mock-token-cust-1002", customerFirstName: "Bankuser")
+        let viewModel = LandingViewModel(bankService: service, sessionStore: sessionStore)
+
+        let firstCall = Task { await viewModel.load() }
+        await service.waitUntilLoadHomeStarted()
+
+        viewModel.logOut()
+
+        service.release()
+        await firstCall.value
+
+        guard case .unauthorized = viewModel.state else {
+            return XCTFail("expected the signed-out state to survive the late failure, got \(viewModel.state)")
+        }
+        XCTAssertNil(sessionStore.token)
+    }
+
     // MARK: - logOut()
 
     func test_logOut_clearsTheSessionToken_andSetsATerminalState() {
@@ -222,12 +273,19 @@ final class LandingViewModelTests: XCTestCase {
 private final class GateKeptHomeService: BankServiceProtocol, @unchecked Sendable {
     private(set) var loadHomeCallCount = 0
 
+    /// When set, `loadHome` throws this once released instead of
+    /// returning a payload \\u2014 lets a test hold the *error* path
+    /// suspended too.
+    private let errorToThrow: Error?
+
     private let startedStream: AsyncStream<Void>
     private let startedContinuation: AsyncStream<Void>.Continuation
     private let releaseStream: AsyncStream<Void>
     private let releaseContinuation: AsyncStream<Void>.Continuation
 
-    init() {
+    init(errorToThrow: Error? = nil) {
+        self.errorToThrow = errorToThrow
+
         var startedContinuation: AsyncStream<Void>.Continuation!
         startedStream = AsyncStream { startedContinuation = $0 }
         self.startedContinuation = startedContinuation
@@ -247,6 +305,10 @@ private final class GateKeptHomeService: BankServiceProtocol, @unchecked Sendabl
 
         var releaseIterator = releaseStream.makeAsyncIterator()
         _ = await releaseIterator.next()
+
+        if let errorToThrow {
+            throw errorToThrow
+        }
 
         return ApiHomeGet200Response(
             customer: Customer(customerId: "cust-1002", firstName: "Bankuser", lastName: "One", phoneNumber: "+1-647-555-0198", authProvider: "Okta"),

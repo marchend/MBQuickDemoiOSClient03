@@ -2,14 +2,14 @@ import Foundation
 
 // Landing-screen domain model.
 //
-// `Generated/acme-bff-login-v1/` already owns decoding `GET /api/home` —
-// `Customer`, `Account` and `Transaction` there are `Codable` and, per
-// the published `contracts/acme-bff-login-v1.openapi.yaml`, declare every
+// `Generated/acme-mock-backend-home-v1/` already owns decoding
+// `GET /api/home` — `Customer`, `Account` and `Transaction` there are
+// `Codable` and, per the published
+// `contracts/acme-mock-backend-home-v1.openapi.yaml`, declare every
 // always-sent field as required. The types below are NOT a parallel
 // decoder for that payload: they carry no `Decodable` conformance, and
-// this PR performs no JSON decoding at all (that's the follow-up
-// data-loading story). They exist because the view needs Landing-shaped
-// values to render — the data-loading story (MBQD3-9) maps
+// nothing here performs JSON decoding. They exist because the view needs
+// Landing-shaped values to render — `LandingViewModel` (MBQD3-9) maps
 // `ApiHomeGet200Response` -> `LandingContent` once, at the networking
 // boundary, and nothing here duplicates that decode step.
 //
@@ -47,7 +47,7 @@ struct LandingAccount: Identifiable, Hashable {
     let last4: String
     let balance: Double
     /// Present for every type except `CREDIT` (see
-    /// `contracts/acme-bff-login-v1.openapi.yaml`, whose `Account`
+    /// `contracts/acme-mock-backend-home-v1.openapi.yaml`, whose `Account`
     /// `oneOf` states the split: the Cashback Mastercard entry carries
     /// `availableCredit` and no `currency` key at all).
     let currency: String?

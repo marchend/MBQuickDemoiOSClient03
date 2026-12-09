@@ -4,8 +4,8 @@ import XCTest
 /// Proves the generated contract tree is genuinely compiled and usable,
 /// not committed dead weight.
 ///
-/// `Generated/acme-bff-login-v1/` — the tree generated from the published
-/// `contracts/acme-bff-login-v1.openapi.yaml` — is the one in the app
+/// `Generated/acme-mock-backend-home-v1/` — the tree generated from the
+/// published `contracts/acme-mock-backend-home-v1.openapi.yaml` — is the one in the app
 /// target's `sources` (see `project.yml`), and the `JSONEncodable` symbol
 /// its models conform to is supplied by
 /// `Sources/Contract/JSONEncodable.swift`. These

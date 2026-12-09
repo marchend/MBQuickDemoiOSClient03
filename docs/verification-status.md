@@ -17,9 +17,9 @@ contract is published and serving on the Mock Backend
 (MBQuickDemoMockBackend03): `200 → { token, customerId, firstName }`,
 `401` for bad credentials, `400` for a missing field. This client is
 pinned to that published contract — the spec itself is committed at
-`contracts/acme-bff-login-v1.openapi.yaml`, and the models the app
+`contracts/acme-mock-backend-home-v1.openapi.yaml`, and the models the app
 actually compiles against are generated from it under
-`Generated/acme-bff-login-v1/`, whose `.contractgen.json` records the
+`Generated/acme-mock-backend-home-v1/`, whose `.contractgen.json` records the
 `specSha` they were generated from. Not a hypothetical or hand-written
 shape.
 
@@ -78,3 +78,28 @@ and, if not, raise the gap.
 Until that happens, the "(implemented)" markers in CLAUDE.md / AGENT.md
 mean "the code path exists and is unit-tested", never "verified
 end-to-end against the live backend".
+
+## MBQD3-9 — Landing data loading (`GET /api/home`, 401, Retry, Log out)
+
+**Is the feature reachable in a real build?** Yes, as of this change.
+`RootView`'s signed-in branch renders `LandingScreen`, which issues one
+`GET /api/home` per appearance with the token `LoginViewModel` wrote into
+`SessionStore`, shows the spinner / loaded screen / `Unable to load your
+accounts.` + `Retry`, and returns to Login on a 401 or a `Log out` tap.
+Before this change nothing in `Sources/` constructed `LandingViewModel`,
+so the app made zero `GET /api/home` calls.
+
+**Was the §7 live run performed for this change?** No.
+
+- **Evidence that exists:** stubbed-service unit tests only —
+  `Tests/Features/Landing/LandingViewModelTests.swift` (state machine,
+  single-flight, 401/transport split, mid-flight log-out) and
+  `Tests/Features/Landing/LandingScreenTests.swift` (branch mapping,
+  `Retry`, the return-to-Login hop).
+- **Evidence that does NOT exist:** no run against the running Mock
+  Backend on a simulator, and no screenshot of real account data,
+  the 401 bounce, or the `Retry` state.
+
+The blockers are the same three listed for MBQD3-7 above (no UI tests, no
+Mock Backend process in CI, no screenshot capture), so this story stays
+open on §7 for the same reason.

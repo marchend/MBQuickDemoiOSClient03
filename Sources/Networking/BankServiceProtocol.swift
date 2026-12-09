@@ -2,10 +2,10 @@ import Foundation
 
 /// The service seam between view models and the network. Typed directly
 /// against the contract-generated models under
-/// `Generated/acme-bff-login-v1/` — the tree `project.yml` compiles, and
-/// the one generated from the published spec
-/// (`contracts/acme-bff-login-v1.openapi.yaml`) — no parallel hand-rolled
-/// DTOs.
+/// `Generated/acme-mock-backend-home-v1/` — the tree `project.yml`
+/// compiles, and the one generated from the published spec
+/// (`contracts/acme-mock-backend-home-v1.openapi.yaml`) — no parallel
+/// hand-rolled DTOs.
 ///
 /// Behind a protocol so Login/Landing view model tests can inject
 /// `StubBankService` instead of exercising real `URLSession` traffic.

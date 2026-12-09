@@ -30,6 +30,17 @@ final class RootViewTests: XCTestCase {
         XCTAssertTrue(state.isSignedIn)
     }
 
+    /// The return-to-Login hop `LandingScreen` fires for both
+    /// session-ending paths (a `401` on load, a `Log out` tap).
+    func test_signOut_flipsIsSignedInBackToFalse() {
+        let state = RootViewState()
+        state.signIn()
+
+        state.signOut()
+
+        XCTAssertFalse(state.isSignedIn)
+    }
+
     /// `body` hands `LoginView(onSignIn:)` the root state's own
     /// `signIn` — invoking the Sign in action through a `LoginView` built
     /// the same way (with a stubbed service behind the view model) pins
@@ -83,15 +94,50 @@ final class RootViewTests: XCTestCase {
         }
     }
 
-    func test_destination_whenSignedIn_isLandingBuiltFromTheSampleData() {
-        guard case .landing(let content) = RootView.destination(isSignedIn: true) else {
+    /// The signed-in branch no longer carries an in-memory sample
+    /// payload: Landing's content comes from a real `GET /api/home`
+    /// performed by the view model `makeLandingViewModel` builds
+    /// (MBQD3-9), so `Destination.landing` has nothing to hand down.
+    func test_destination_whenSignedIn_isLanding() {
+        guard case .landing = RootView.destination(isSignedIn: true) else {
             return XCTFail("Expected .landing once signed in")
         }
+    }
 
-        // Compared field-by-field since `LandingContent` carries no
-        // `Equatable` conformance.
-        XCTAssertEqual(content.customer, LandingSampleData.sample.customer)
-        XCTAssertEqual(content.accounts, LandingSampleData.sample.accounts)
-        XCTAssertEqual(content.transactions, LandingSampleData.sample.transactions)
+    /// Pins the factory the `.landing` branch of `body` calls: the
+    /// Landing screen starts on the spinner and is handed the root's own
+    /// `SessionStore`, so it fetches with the token a real sign-in just
+    /// wrote rather than with a store of its own.
+    func test_makeLandingViewModel_startsLoading_andFetchesWithTheRootSessionToken() async {
+        let service = StubBankService(
+            loadHomeResult: .success(
+                ApiHomeGet200Response(
+                    customer: Customer(
+                        customerId: "cust-1002",
+                        firstName: "Bankuser",
+                        lastName: "One",
+                        phoneNumber: "+1-647-555-0198",
+                        authProvider: "Okta"
+                    ),
+                    accounts: [],
+                    recentTransactions: []
+                )
+            )
+        )
+        let sessionStore = SessionStore()
+        sessionStore.signIn(token: "mock-token-cust-1002", customerFirstName: "Bankuser")
+
+        let viewModel = RootView.makeLandingViewModel(
+            bankService: service,
+            sessionStore: sessionStore
+        )
+
+        guard case .loading = viewModel.state else {
+            return XCTFail("Expected the Landing screen to start on the spinner, got \(viewModel.state)")
+        }
+
+        await viewModel.load()
+
+        XCTAssertEqual(service.loadHomeCalls, ["mock-token-cust-1002"])
     }
 }

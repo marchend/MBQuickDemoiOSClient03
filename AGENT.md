@@ -54,15 +54,15 @@ Sources/DesignSystem/
   AcmeLogoView.swift            # vector hexagon + "A" glyph (implemented)
   OktaLogoView.swift            # vector Okta mark, a stylised stand-in,
                                # not the brand asset (implemented)
-Sources/Landing/                # the Landing screen (static layout + §5.2
-                               # sample data; data-loading is a future PR)
+Sources/Landing/                # the Landing screen's stateless layout; its
+                               # content is loaded by Sources/Features/Landing
   Palette.swift                 # Landing-local semantic aliases over
                                # Colors.swift — no new colour literals
   Models/LandingModels.swift     # LandingCustomer/Account/Transaction/Content
                                # — non-Decodable display model, distinct from
                                # the Codable Generated/ contract types
-  SampleData/LandingSampleData.swift # §5.2 fixture, captured verbatim from
-                               # contracts/acme-bff-login-v1.openapi.yaml
+  SampleData/LandingSampleData.swift # §5.2 fixture (previews/tests only),
+                               # from contracts/acme-mock-backend-home-v1.openapi.yaml
   Formatting/                   # CurrencyFormatting, LandingDateFormatting,
                                # AccountDisplay, InitialsFormatting — pure,
                                # unit-tested functions, no view logic
@@ -75,13 +75,13 @@ Sources/Contract/
                               # infrastructure symbol the models-only
                               # contract tree needs; delete when codegen is
                               # re-run with Infrastructure (implemented)
-Generated/acme-bff-login-v1/
+Generated/acme-mock-backend-home-v1/
   .../OpenAPIs/Models/        # openapi-generator output, NEVER hand-edited;
                               # THE compiled tree (project.yml) — published
                               # contract, required fields (implemented)
-Generated/acme-mock-backend-api-v1/
-  .../OpenAPIs/Models/        # SUPERSEDED, compiled by nothing; never list it
-                              # again (duplicate types) — retire: MBQD3-23
+Generated/acme-bff-login-v1/, Generated/acme-mock-backend-api-v1/
+  .../OpenAPIs/Models/        # SUPERSEDED, compiled by nothing; never list
+                              # one again (duplicate types) — retire: MBQD3-23
 Sources/Networking/
   BankServiceProtocol.swift   # signIn / loadHome seam, typed against the
                               # generated contract models (implemented)
@@ -102,6 +102,12 @@ Sources/Features/Login/
                                # single-flight signIn() (implemented)
   Components/BrowserChromeBar.swift  # decorative, non-interactive
                                       # Okta-branded chrome strip (implemented)
+Sources/Features/Landing/
+  LandingScreen.swift          # binds LandingViewModel to LandingView:
+                               # spinner / content / Unable-to-load + Retry /
+                               # return-to-Login hop (implemented)
+  LandingViewModel.swift       # single-flight GET /api/home state machine,
+                               # 401 + Log out session exit (implemented)
 Tests/
   ConfigurationTests.swift           # BASE_URL -> API_BASE_URL chain (implemented)
   ContractModelsTests.swift          # generated types compile + round-trip
@@ -118,18 +124,18 @@ Tests/
                                       # (implemented)
   Features/Login/                    # LoginViewModel + onSignIn-tap tests
                                       # (implemented)
+  Features/Landing/                  # LandingViewModel + LandingScreen
+                                      # tests (implemented)
   RootViewTests.swift                 # RootViewState + destination(_:)
                                       # switch tests (implemented)
 ```
 
 ## Planned architecture (from docs/bootstrap.md)
 
-- **App root** — `RootView` switches between `LoginView` and `LandingView`
-  on a `@StateObject`-owned `RootViewState` flag (not `@State`): signed out
-  shows `LoginView`, a real `POST /api/login` success flips to `LandingView`
-  built from the in-memory `LandingSampleData` sample (implemented). Landing
-  still renders that static sample regardless of which customer signed in —
-  `GET /api/home` wiring is still future work (`SCAFFOLDING(MBQD3-9)`).
+- **App root** — `RootView` switches between `LoginView` and `LandingScreen`
+  on a `@StateObject`-owned `RootViewState` flag (not `@State`): a real
+  `POST /api/login` success flips to Landing, and a 401 or a `Log out` tap
+  calls `RootViewState.signOut()` to return to Login (implemented).
 - **Design system** — `Colors.swift` is the only place colour literals
   live (navy/white/grey palette, one soft-green exception for a tick icon);
   `AcmeLogoView` / `OktaLogoView` are vector `Shape`s drawn in code, no
@@ -146,12 +152,10 @@ Tests/
   (implemented).
 - **Features** — `LoginView`/`LoginViewModel` (implemented: disabled/dimmed
   button until both fields are filled, validation hint, spinner, inline
-  grey/navy error states, real `POST /api/login`, navigates to `LandingView`
-  on success) and `LandingView` (static layout driven by the in-memory §5.2
-  sample, implemented and reachable from the app root).
-  `Sources/Features/Landing/LandingViewModel.swift` (implemented) adds the
-  loading/loaded/unauthorized/failed state machine for a single-flight
-  `GET /api/home` plus `logOut()` — not yet wired into the view (next PR).
+  grey/navy error states, real `POST /api/login`) and `LandingScreen`/
+  `LandingViewModel` (implemented: single-flight `GET /api/home`, the
+  loading/loaded/unauthorized/failed state machine, `Retry`, and both
+  session exits), driving the stateless `LandingView`.
 - **Formatting helpers** — fixed-locale `yyyy-MM-dd` date parsing is
   implemented both in `URLSessionBankService`'s decoder and in
   `Sources/Landing/Formatting/LandingDateFormatting.swift`; true minus
@@ -159,7 +163,7 @@ Tests/
   mapping (`AccountDisplay`) are implemented there too.
 - **Contract** — the Mock Backend publishes `openapi.yaml`; generate types
   against it rather than hand-writing. The generated models under
-  `Generated/acme-bff-login-v1/` are committed AND compiled into the
+  `Generated/acme-mock-backend-home-v1/` are committed AND compiled into the
   app target (implemented) — never hand-edit them, and never add a
   hand-written DTO that duplicates a contract payload. `BankServiceProtocol`
   and `URLSessionBankService` consume them directly (implemented).
@@ -167,12 +171,7 @@ Tests/
 ## Deferred work
 
 - `RootView` routes on `RootViewState.isSignedIn` (flipped by
-  `LoginViewModel.didSignIn`), not `SessionStore`; `LandingView` renders the
-  static §5.2 sample whoever signs in — `SCAFFOLDING(MBQD3-9)` in source.
-- `LandingViewModel` (business logic: state machine, `GET /api/home`,
-  401/`Log out` session clearing) is implemented; binding it into
-  `LandingView` + routing `RootView` back to Login on `.unauthorized`/
-  logout is still deferred — next PR.
+  `LoginViewModel.didSignIn`), not directly on `SessionStore`.
 - The brief's §7 live run for Login: `POST /api/login` IS live on the Mock
   Backend, but evidence is stubbed unit tests only — docs/verification-status.md.
 - Everything in the brief's §9 deferred list: real Okta/OIDC, JWTs, refresh tokens,
