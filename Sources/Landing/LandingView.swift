@@ -6,12 +6,19 @@ import SwiftUI
 /// outside the scroll content via `.safeAreaInset(edge: .bottom)` so
 /// scrolling the content above it never scrolls it away (story AC 9).
 ///
-/// Nothing is hard-coded: every displayed value flows from `content`, so
-/// the follow-up data-loading story (`GET /api/home`) swaps in live data
-/// with zero changes to this view. Portrait iPhone only — no
+/// Nothing is hard-coded: every displayed value flows from `content`,
+/// which `LandingScreen` now fills from a real `GET /api/home` response
+/// (MBQD3-9) — live data needed no change to this view's rendering, only
+/// the `Log out` action below. Portrait iPhone only — no
 /// `NavigationStack`/`TabView` wrapper, no dark-mode handling, per scope.
 struct LandingView: View {
     let content: LandingContent
+
+    /// What the pinned `Log out` bar runs when tapped. `LandingScreen`
+    /// supplies the real session-ending closure; it defaults to a no-op
+    /// so the `#Preview` below and `LandingViewTests`'s direct
+    /// `LandingView(content:)` constructions keep compiling unchanged.
+    var onLogOut: () -> Void = {}
 
     /// The three content sections the body renders, constructed here
     /// rather than inline in `body`. That is deliberate: `body` is not
@@ -59,7 +66,7 @@ struct LandingView: View {
         }
         .background(Palette.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
-            LogOutBarView()
+            LogOutBarView(action: onLogOut)
         }
     }
 }

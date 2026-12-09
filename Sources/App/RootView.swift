@@ -16,11 +16,24 @@ final class RootViewState: ObservableObject {
     func signIn() {
         isSignedIn = true
     }
+
+    /// The return-to-Login transition. `LandingScreen` calls this via
+    /// `onSignedOut` for both session-ending paths — a `401` from
+    /// `GET /api/home` and an explicit `Log out` tap — so the customer
+    /// lands back on a fresh `LoginView` (empty fields: the `.login`
+    /// branch builds a new `LoginViewModel` from
+    /// `makeLoginViewModel(bankService:sessionStore:)`).
+    func signOut() {
+        isSignedIn = false
+    }
 }
 
 /// The minimal root switch that makes the Landing screen reachable at
-/// runtime (MBQD3-22): `LoginView` while signed out, `LandingView` once
-/// `onSignIn` fires from a real, successful `POST /api/login` (MBQD3-7).
+/// runtime (MBQD3-22): `LoginView` while signed out, `LandingScreen`
+/// once `onSignIn` fires from a real, successful `POST /api/login`
+/// (MBQD3-7) — which then loads the signed-in customer's own data with a
+/// real `GET /api/home` (MBQD3-9) and routes back here on a `401` or a
+/// `Log out` tap.
 /// The flag lives in a `RootViewState` owned by `@StateObject` — there is
 /// no `@State` here.
 ///
@@ -83,14 +96,17 @@ struct RootView: View {
     /// actually picks would not be observable by any test.
     enum Destination {
         case login
-        case landing(LandingContent)
+        /// Carries no payload: the Landing screen's content now comes
+        /// from a real `GET /api/home` performed by `LandingViewModel`
+        /// (MBQD3-9), not from an in-memory sample handed down here.
+        case landing
     }
 
     /// The pure mapping `body` switches over. `static` and a function of
     /// the flag alone, so `RootViewTests` can assert both branches without
     /// constructing a `RootView`.
     static func destination(isSignedIn: Bool) -> Destination {
-        isSignedIn ? .landing(LandingSampleData.sample) : .login
+        isSignedIn ? .landing : .login
     }
 
     /// The `LoginViewModel` the `.login` branch of `body` renders, as a
@@ -113,6 +129,25 @@ struct RootView: View {
         )
     }
 
+    /// The `LandingViewModel` the `.landing` branch of `body` renders
+    /// through `LandingScreen`, as a plain value.
+    ///
+    /// Extracted for the same reason `makeLoginViewModel` was: `body` is
+    /// opaque, so this factory is the only place a test can pin what the
+    /// production Landing branch is handed — the app's real
+    /// `BankServiceProtocol` and the root-owned `SessionStore`, i.e. the
+    /// token a real `POST /api/login` just wrote.
+    @MainActor
+    static func makeLandingViewModel(
+        bankService: BankServiceProtocol,
+        sessionStore: SessionStore
+    ) -> LandingViewModel {
+        LandingViewModel(
+            bankService: bankService,
+            sessionStore: sessionStore
+        )
+    }
+
     var body: some View {
         switch Self.destination(isSignedIn: state.isSignedIn) {
         case .login:
@@ -123,14 +158,18 @@ struct RootView: View {
                 ),
                 onSignIn: state.signIn
             )
-        case .landing(let content):
-            // SCAFFOLDING(MBQD3-9): Landing still renders the in-memory
-            // §5.2 sample payload regardless of which real customer just
-            // signed in — `sessionStore.token`/`customerFirstName` are
-            // populated by `LoginViewModel` but nothing reads them yet.
-            // MBQD3-9 replaces this with a real `GET /api/home` load
-            // keyed off `sessionStore`.
-            LandingView(content: content)
+        case .landing:
+            // Real data: `LandingScreen` issues one `GET /api/home`
+            // authenticated with the token `LoginViewModel` wrote into
+            // `sessionStore`, and hands `state.signOut` back so a `401`
+            // or a `Log out` tap returns to Login.
+            LandingScreen(
+                viewModel: Self.makeLandingViewModel(
+                    bankService: bankService,
+                    sessionStore: sessionStore
+                ),
+                onSignedOut: state.signOut
+            )
         }
     }
 }

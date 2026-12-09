@@ -34,20 +34,29 @@ targets:
       # Transaction, ModelError) in this single module, so listing two would
       # fail to build on duplicate declarations.
       #
-      # `acme-bff-login-v1` is the published contract this app is pinned to
-      # (contracts/acme-bff-login-v1.openapi.yaml): login's token/customerId/
-      # firstName are `required`, Customer carries `phoneNumber`, Account
-      # carries `name`/`maskedNumber` and a `type` enum. It REPLACED
-      # `acme-mock-backend-api-v1`, whose models declared every field
-      # optional under names the wire does not send.
+      # `acme-mock-backend-home-v1` is the published contract this app is
+      # pinned to (contracts/acme-mock-backend-home-v1.openapi.yaml) and the
+      # boundary MBQD3-9 consumes: login's token/customerId/firstName are
+      # `required`, Customer carries `phoneNumber`, Account carries
+      # `name`/`maskedNumber` and a `type` enum, and `GET /api/home` returns
+      # customer/accounts/recentTransactions.
       #
-      # The superseded tree still exists on disk: Generated/ is
+      # It supersedes `acme-bff-login-v1`, which in turn REPLACED
+      # `acme-mock-backend-api-v1` (whose models declared every field
+      # optional under names the wire does not send). The swap from
+      # `acme-bff-login-v1` is behaviour-free, not a re-pin: both trees
+      # record the SAME specSha (6a193c2c…fa8b5) and generatorVersion
+      # (7.7.0) in .contractgen.json and their Models/ files are identical,
+      # so only the name of the declared boundary changes.
+      #
+      # The superseded trees still exist on disk: Generated/ is
       # codegen-managed (each tree carries a .contractgen.json pinning its
-      # spec's sha) and is not hand-removable — retiring it is a codegen
-      # pipeline change, tracked by MBQD3-23. It is inert either way because
-      # it is not listed below and so is compiled by nothing. Do NOT add it
-      # back alongside the tree above.
-      - Generated/acme-bff-login-v1/OpenAPIClient/Classes/OpenAPIs
+      # spec's sha) and is not hand-removable — retiring them is a codegen
+      # pipeline change, tracked by MBQD3-23 (which now covers
+      # `acme-bff-login-v1` as well as `acme-mock-backend-api-v1`). They are
+      # inert either way because they are not listed below and so are
+      # compiled by nothing. Do NOT add one back alongside the tree above.
+      - Generated/acme-mock-backend-home-v1/OpenAPIClient/Classes/OpenAPIs
     # BASE_URL is defined per configuration in Config/*.xcconfig and read by
     # Info.plist as $(BASE_URL) — never hardcode a host in source.
     configFiles:
