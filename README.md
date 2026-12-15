@@ -39,8 +39,13 @@ In Xcode: Cmd+U, or from the command line:
 xcodebuild test \
   -project MBQuickDemoiOSClient03.xcodeproj \
   -scheme MBQuickDemoiOSClient03 \
-  -destination 'platform=iOS Simulator,name=iPhone 15'
+  -destination 'platform=iOS Simulator,name=iPhone 15' \
+  CODE_SIGNING_ALLOWED=NO
 ```
+
+(`CODE_SIGNING_ALLOWED=NO` is what `.github/workflows/ios-build.yml`
+passes — a simulator build needs no signing identity, and without it a
+machine with no provisioning profile fails at the signing step.)
 
 If that `-destination` fails with "Unable to find a device matching the
 provided destination specifier" (the exact device name pinned to a Xcode
@@ -54,7 +59,8 @@ xcrun simctl list devices available
 xcodebuild test \
   -project MBQuickDemoiOSClient03.xcodeproj \
   -scheme MBQuickDemoiOSClient03 \
-  -destination 'platform=iOS Simulator,id=<UDID from the list above>'
+  -destination 'platform=iOS Simulator,id=<UDID from the list above>' \
+  CODE_SIGNING_ALLOWED=NO
 ```
 
 ## Configuration

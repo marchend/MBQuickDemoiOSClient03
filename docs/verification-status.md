@@ -161,3 +161,34 @@ The remaining blockers are the ones listed for MBQD3-7 above — no Mock
 Backend process in CI and no screenshot capture in the test suite (the
 "service stopped" failure + `Retry` shot additionally needs the service
 stopped mid-run) — so this story stays open on §7.
+
+## MBQD3-10 — End-to-end walkthrough against the product gates
+
+**Gates 1–2 (clean-clone build; mock-backend contract via `curl`): BLOCKED.**
+The per-gate detail — what was attempted, what was reviewed instead, and
+exactly what has to happen to turn each gate into a real pass — is
+recorded in [`docs/gate-walkthrough/gate-1-2-results.md`](gate-walkthrough/gate-1-2-results.md),
+written by sub-task MBQD3-27 (PR 1). In short: the automated environment
+that implements these sub-tasks has no shell/process execution, no
+network calls and no iOS build toolchain, and the
+`MBQuickDemoMockBackend03` checkout it can see contains no implementation
+to build or `curl` against — so neither gate could be *executed*, and
+neither is recorded as passed. Same rule as MBQD3-7/MBQD3-9 above: "could
+not execute, here is precisely why" beats a plausible transcript nobody
+produced. Gates 3+ have not been attempted.
+
+Two findings were made without execution and are fixed in that PR: the
+README's documented `xcodebuild test` destination (now carrying the
+UDID fallback and `CODE_SIGNING_ALLOWED=NO` that CI uses), and
+`mock-backend/scripts/verify-mock-backend.sh`, a portable Gate 2 script
+that asserts every status the published contract pins and exits non-zero
+on a mismatch. **That script has never been run** — until someone pastes
+a real transcript into the gate document, its existence is not evidence.
+
+`mock-backend/` is itself **`SCAFFOLDING(MBQD3-10)`**, like
+`Sources/App/LaunchOptions.swift` above: a recommendation doc plus a
+script for a *different* repository, not a vendored copy of the Mock
+Backend and not built by this client. MBQD3-10 deletes the directory from
+this repo once the content has been folded into
+`MBQuickDemoMockBackend03`; that fold-in needs a follow-up ticket on that
+repo's side, since no task here has write access to it.

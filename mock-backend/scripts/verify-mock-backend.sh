@@ -9,6 +9,18 @@
 # mismatched. "Ran it, exit 0" is therefore the evidence — no eyeball
 # pass over the transcript is required to believe the result.
 #
+# SCAFFOLDING(MBQD3-10) — this file and mock-backend/README.md are
+# temporary artifacts in the wrong repo: nothing in this iOS client
+# builds, runs or tests against them, and they are NOT a vendored copy of
+# the Mock Backend. MBQD3-10 ("Run the end-to-end walkthrough against the
+# product gates") owns the removal — once Gates 1–2 have actually been
+# run and this script lives in MBQuickDemoMockBackend03's own `scripts/`,
+# delete `mock-backend/` from this repo. The fold-in needs a follow-up on
+# that repo's side (this task has no write access there); whoever files
+# it should re-point this marker at that ticket. Tracked in
+# docs/verification-status.md, next to the other SCAFFOLDING(MBQD3-10)
+# artifact (Sources/App/LaunchOptions.swift).
+#
 # WHERE THIS FILE LIVES: this task (MBQD3-27 / MBQD3-10 PR1) has write
 # access only to the iOS client repo (MBQuickDemoiOSClient03) — there is no
 # tool available to this task that opens a PR against the separate
