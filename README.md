@@ -42,6 +42,21 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 15'
 ```
 
+If that `-destination` fails with "Unable to find a device matching the
+provided destination specifier" (the exact device name pinned to a Xcode
+release isn't always pre-created on every machine — `.github/workflows/
+ios-build.yml` resolves a concrete simulator UDID at runtime for this same
+reason instead of trusting a hardcoded name), list what's actually
+available and target it by UDID instead:
+
+```
+xcrun simctl list devices available
+xcodebuild test \
+  -project MBQuickDemoiOSClient03.xcodeproj \
+  -scheme MBQuickDemoiOSClient03 \
+  -destination 'platform=iOS Simulator,id=<UDID from the list above>'
+```
+
 ## Configuration
 
 The app's API host is never hardcoded. It is defined as `BASE_URL` per build

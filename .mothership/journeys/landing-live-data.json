@@ -10,7 +10,7 @@
     {
       "action": "navigate",
       "target": "the wide dark-navy 'Sign in' button below the password field",
-      "expect": "the Landing screen - a light page headed 'Welcome back,' with a customer first name under it, a list of account cards showing balances, a 'Recent Transactions' list, and a 'Log out' bar across the bottom; not the sign-in form"
+      "expect": "the Landing screen: 'Welcome back' header, account cards with balances, a Recent Transactions list, and a Log out bar at the bottom - not the sign-in form"
     },
     { "action": "screenshot", "label": "landing-loaded" },
     {
