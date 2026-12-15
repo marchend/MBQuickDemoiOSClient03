@@ -37,8 +37,9 @@ the following is available to this task:
   file already on disk; it cannot drive a simulator and take one.
 - Per Gate 1/2 (PR 1), the `MBQuickDemoMockBackend03` checkout reachable
   from this task contains no implementation (`mock-backend/` in *this*
-  repo is `SCAFFOLDING(MBQD3-10)` — a recommendation doc and script for
-  the other repo, not a running service), so even with a shell tool
+  repo is a temporary artifact — a recommendation doc and script for
+  the other repo, not a running service; see "Outstanding scaffolding
+  after MBQD3-10" in `docs/verification-status.md`), so even with a shell tool
   there is nothing live to point the app at.
 
 Given that, every gate requiring a running app, a running backend, typed

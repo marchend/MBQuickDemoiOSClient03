@@ -49,13 +49,26 @@ import Foundation
 ///
 /// This file, `Tests/LaunchOptionsTests.swift` and the prefill cases in
 /// `Tests/RootViewTests.swift` are a test-driver affordance, not product
-/// behaviour \u2014 and a permanent one, not a temporary stand-in awaiting
+/// behaviour — and a permanent one, not a temporary stand-in awaiting
 /// deletion: an automated driver can tap but cannot type, so without this
 /// hook no automated run, and no runtime probe driving
 /// `.mothership/journeys/landing-live-data.json`, can ever get past
 /// Login, in this story or any later one. It is kept in the tree for
 /// exactly that reason, documented here in detail so a future reader
 /// never mistakes it for product behaviour.
+///
+/// **This is a reclassification, and it is recorded as one.** The marker
+/// that used to sit here named MBQD3-10 as the story that deletes the
+/// hook "once a captured §7 run is attached". No such run exists —
+/// MBQD3-10 closed BLOCKED on 9 of 9 gates
+/// (`docs/gate-walkthrough/gate-3-9-results.md`) — so the condition the
+/// marker named was never met, and keeping the hook is a deliberate
+/// decision taken in place of it rather than the deletion it described.
+/// That decision, and the owner of every other artifact the old marker
+/// was cited from, is written up under "Outstanding scaffolding after
+/// MBQD3-10" in `docs/verification-status.md`. That section, not a tag
+/// in this file, is now the single place recording what is kept on
+/// purpose and what still needs an owner.
 ///
 /// The hook is reachable in DEBUG builds only:
 /// `fromProcess` is the single place a process's launch arguments are

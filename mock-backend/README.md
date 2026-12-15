@@ -1,20 +1,22 @@
 # Recommended README addition for MBQuickDemoMockBackend03
 
-> **SCAFFOLDING(MBQD3-10)** — everything under `mock-backend/` (this file
-> and `scripts/verify-mock-backend.sh`) is a temporary artifact living in
-> the wrong repo. It is a note-to-self plus a portable script *for* the
-> separate `MBQuickDemoMockBackend03` service — **not** a vendored copy of
-> it; nothing in this iOS client builds, runs, or tests against anything
+> **Temporary artifact — removal is NOT yet owned by any ticket.**
+> Everything under `mock-backend/` (this file and
+> `scripts/verify-mock-backend.sh`) lives in the wrong repo. It is a
+> note-to-self plus a portable script *for* the separate
+> `MBQuickDemoMockBackend03` service — **not** a vendored copy of it;
+> nothing in this iOS client builds, runs, or tests against anything
 > here. MBQD3-10 ("Run the end-to-end walkthrough against the product
-> gates") owns the removal: once Gates 1–2 have actually been run and this
-> content has been folded into that repo's own `README.md` / `scripts/`,
-> this directory is deleted from this repo. The fold-in itself needs a
-> follow-up on the `MBQuickDemoMockBackend03` side, because this task has
-> no write/PR access there (see below); whoever files it should re-point
-> this marker at that ticket, and if MBQD3-10's scope turns out not to
-> cover the deletion, whoever confirms that inherits this marker. Tracked
-> in `docs/verification-status.md` alongside the other
-> `SCAFFOLDING(MBQD3-10)` artifact, `Sources/App/LaunchOptions.swift`.
+> gates") was originally named as the story that deletes this directory
+> once Gates 1–2 had been run and the content folded into that repo's own
+> `README.md` / `scripts/`. **Neither happened**: MBQD3-10 closed BLOCKED
+> on all nine gates, and no task here has write/PR access to
+> `MBQuickDemoMockBackend03` to do the fold-in (see below). So this
+> directory outlives the story that was supposed to remove it, with no
+> successor ticket filed. Whoever raises the fold-in ticket on that
+> repo's side should name it here and in "Outstanding scaffolding after
+> MBQD3-10" in `docs/verification-status.md`, which is the single index
+> of what is still unowned.
 
 **This file is NOT that repository's README.** It is a recommendation
 document, committed here because this task (MBQD3-27, PR 1 of MBQD3-10)

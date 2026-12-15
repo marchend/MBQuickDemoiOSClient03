@@ -104,11 +104,14 @@ final class RootViewTests: XCTestCase {
         XCTAssertFalse(viewModel.isSignInEnabled)
     }
 
-    // MARK: - Launch-option prefill — SCAFFOLDING(MBQD3-10)
+    // MARK: - Launch-option prefill (a kept test affordance)
 
     /// The three cases below assert the *presence* of the launch-option
-    /// hook, so they go with it: see the removal marker in
-    /// `Sources/App/LaunchOptions.swift`. The two that outlive it are
+    /// hook, so they go with it — and the hook is now kept deliberately
+    /// rather than pending removal: see the doc comment on
+    /// `Sources/App/LaunchOptions.swift` and "Outstanding scaffolding
+    /// after MBQD3-10" in `docs/verification-status.md`. The two that
+    /// outlive it regardless are
     /// `test_makeLoginViewModel_returnsTheEmptyDefault` and
     /// `test_loginPrefill_afterASignIn_isNil_soTheReturnToLoginIsEmpty`,
     /// which pin the empty Login form the brief actually requires.

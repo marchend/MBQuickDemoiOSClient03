@@ -8,8 +8,11 @@ import XCTest
 /// `ProcessInfo` reader, DEBUG-only) is deliberately never exercised
 /// here, so the test host's own launch arguments can't flip a result.
 ///
-/// **SCAFFOLDING(MBQD3-10)** — this file goes when `LaunchOptions` does;
-/// see the removal marker in `Sources/App/LaunchOptions.swift`. The one
+/// **Kept, not pending deletion.** This file goes when `LaunchOptions`
+/// does, and `LaunchOptions` is now a permanent test affordance rather
+/// than scaffolding awaiting a captured §7 run — see the doc comment on
+/// `Sources/App/LaunchOptions.swift` and "Outstanding scaffolding after
+/// MBQD3-10" in `docs/verification-status.md`. The one
 /// case worth keeping unconditionally is
 /// `test_withNoOptions_thereIsNoPrefill`, which asserts the absence of a
 /// prefill rather than its presence — re-point it at whatever replaces

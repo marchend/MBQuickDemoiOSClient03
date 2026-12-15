@@ -106,9 +106,13 @@ applies to the first Login screen only.
 **Debug-only.** `LaunchOptions.fromProcess` is the one place the process's
 arguments and environment are read, and it is `#if DEBUG`: a Release build
 yields empty options unconditionally, so a customer's binary has no prefill
-injection point. The hook is scaffolding — `SCAFFOLDING(MBQD3-10)` in
-`Sources/App/LaunchOptions.swift` names the story that deletes it once the
-brief's §7 captured run exists.
+injection point. The hook is a **kept test affordance, not product
+behaviour**: an automated driver can tap but cannot type, so no automated
+run reaches Landing without it. It was originally tagged for deletion
+"once the brief's §7 captured run exists"; that run never happened
+(MBQD3-10 closed BLOCKED on all nine gates), and the hook is now kept
+deliberately — see `Sources/App/LaunchOptions.swift` and "Outstanding
+scaffolding after MBQD3-10" in `docs/verification-status.md`.
 
 **Delivery contract (what a probe harness must do).** `LaunchOptions` can
 observe exactly two channels: `ProcessInfo.processInfo.arguments` and

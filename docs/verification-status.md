@@ -128,9 +128,13 @@ and the prefill applies to the first Login screen only, so the empty
 form a `Log out` or a `401` returns to is still genuinely empty. No
 credential is compiled into the app.
 
-That hook is scaffolding, not product behaviour, and is marked as such:
-`SCAFFOLDING(MBQD3-10)` in `Sources/App/LaunchOptions.swift` names the
-story that deletes it (and its tests) once a captured §7 run is attached.
+That hook is a test affordance, not product behaviour. It was originally
+tagged for deletion by MBQD3-10 "once a captured §7 run is attached";
+that run never happened (MBQD3-10 closed BLOCKED on 9 of 9 gates), and
+the hook is now **kept deliberately** rather than pending removal — the
+decision, and its reasoning, are recorded under "Outstanding scaffolding
+after MBQD3-10" at the end of this file and in the doc comment on
+`Sources/App/LaunchOptions.swift`.
 It is also DEBUG-only — `LaunchOptions.fromProcess` is the single place a
 process's arguments and environment are read, and a Release build yields
 empty options unconditionally, so the shipping binary has no prefill
@@ -185,13 +189,15 @@ that asserts every status the published contract pins and exits non-zero
 on a mismatch. **That script has never been run** — until someone pastes
 a real transcript into the gate document, its existence is not evidence.
 
-`mock-backend/` is itself **`SCAFFOLDING(MBQD3-10)`**, like
-`Sources/App/LaunchOptions.swift` above: a recommendation doc plus a
-script for a *different* repository, not a vendored copy of the Mock
-Backend and not built by this client. MBQD3-10 deletes the directory from
-this repo once the content has been folded into
-`MBQuickDemoMockBackend03`; that fold-in needs a follow-up ticket on that
-repo's side, since no task here has write access to it.
+`mock-backend/` is itself a **temporary artifact in the wrong repo**: a
+recommendation doc plus a script for a *different* repository, not a
+vendored copy of the Mock Backend and not built by this client. MBQD3-10
+was named as the story that deletes the directory from this repo once
+the content had been folded into `MBQuickDemoMockBackend03`; that
+fold-in needs a follow-up ticket on that repo's side, since no task here
+has write access to it, and **no such ticket exists yet** — see
+"Outstanding scaffolding after MBQD3-10" at the end of this file, which
+is the index of what each remaining artifact is waiting on.
 
 **Gates 3–9 (simulator build/launch, the manual keyboard-driven
 walkthrough, and mockup fidelity): BLOCKED.** The per-gate detail — what
@@ -244,3 +250,43 @@ find one. Closing this out for real needs a human operator — or a
 future task in a differently-provisioned environment — to run Gates
 1–9 by hand against merged `main` of both repositories and attach the
 real transcripts and screenshots both evidence docs are missing.
+
+### Outstanding scaffolding after MBQD3-10
+
+MBQD3-10 was named as the owner of removal for two scaffolding
+artifacts, and it is closing **BLOCKED** without having executed the
+gates that were the precondition for either removal. The tags that
+pointed at it have therefore been taken out of the tree, because a tag
+naming a closed story tells the next reader nothing. This subsection
+replaces them: it is the single place recording, per artifact, what was
+decided and who owns what is left. Nothing here is a pass, and nothing
+here was executed.
+
+| Artifact | Original obligation | Status now | Owner |
+|---|---|---|---|
+| `Sources/App/LaunchOptions.swift` (+ `Tests/LaunchOptionsTests.swift`, the prefill cases in `Tests/RootViewTests.swift`) | MBQD3-10 deletes it "once a captured §7 run is attached" | **KEPT ON PURPOSE** — reclassified as a permanent test affordance | No one; the decision is final unless reopened |
+| `mock-backend/` (`README.md`, `scripts/verify-mock-backend.sh`) | MBQD3-10 deletes the directory once the content is folded into `MBQuickDemoMockBackend03` | **STILL OUTSTANDING** — fold-in never happened, directory still here | **UNOWNED — a follow-up ticket on the `MBQuickDemoMockBackend03` side must be raised by whoever closes MBQD3-10** |
+
+**On keeping `LaunchOptions`.** The condition its marker named — a
+captured §7 run — was never met, so this is a *different* decision from
+the one the marker described, taken deliberately rather than by default:
+an automated driver can tap but cannot type, and the Sign in button
+stays disabled until both fields are non-empty, so without this hook no
+automated run and no runtime probe can ever get past Login — in this
+story or any later one. That makes it a standing affordance rather than
+a stand-in awaiting deletion. It costs the customer nothing: the hook is
+DEBUG-only (`LaunchOptions.fromProcess` yields empty options
+unconditionally in Release), compiles no credential in, and applies to
+the first Login screen only. If a reviewer disagrees with the
+reclassification, this is the line to push back on — it is recorded here
+precisely so the choice is visible rather than buried in a doc comment.
+
+**On `mock-backend/`.** This one is *not* resolved, and is recorded as
+unowned rather than quietly inherited. No task in this repo has write or
+PR access to `MBQuickDemoMockBackend03`, so the fold-in that precedes
+deletion cannot be done from here and no ticket for it could be filed
+from here either. Until that ticket exists, the directory stays, and
+anyone reading `mock-backend/README.md` or
+`mock-backend/scripts/verify-mock-backend.sh` is pointed back at this
+table. Note also that `verify-mock-backend.sh` has never been run (Gate
+2, BLOCKED), so its presence is a recommendation, not evidence.
