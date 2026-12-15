@@ -47,15 +47,17 @@ import Foundation
 /// shipping binary, which is the opposite of what this hook is being
 /// kept to. See README.md, "Driving the app without typing".
 ///
-/// **SCAFFOLDING(MBQD3-10)** — this file, `Tests/LaunchOptionsTests.swift`
-/// and the prefill cases in `Tests/RootViewTests.swift` are a test-driver
-/// affordance, not product behaviour. They exist so the brief's §7
-/// runtime probe can reach Landing (docs/verification-status.md).
-/// MBQD3-10, the story that owns the §7 end-to-end walkthrough, deletes
-/// them once a captured run is attached; if its scope turns out not to
-/// cover §7, whoever confirms that inherits this marker.
+/// This file, `Tests/LaunchOptionsTests.swift` and the prefill cases in
+/// `Tests/RootViewTests.swift` are a test-driver affordance, not product
+/// behaviour \u2014 and a permanent one, not a temporary stand-in awaiting
+/// deletion: an automated driver can tap but cannot type, so without this
+/// hook no automated run, and no runtime probe driving
+/// `.mothership/journeys/landing-live-data.json`, can ever get past
+/// Login, in this story or any later one. It is kept in the tree for
+/// exactly that reason, documented here in detail so a future reader
+/// never mistakes it for product behaviour.
 ///
-/// Until then the hook is reachable in DEBUG builds only:
+/// The hook is reachable in DEBUG builds only:
 /// `fromProcess` is the single place a process's launch arguments are
 /// ever read, and it yields empty options in a Release build, so the
 /// customer's binary has no prefill injection point at all. The parser

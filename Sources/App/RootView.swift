@@ -86,8 +86,8 @@ struct RootView: View {
     /// point. In DEBUG an automated driver (which can tap but cannot
     /// type) uses it to start the first Login screen pre-filled so it
     /// can reach Landing through a real `POST /api/login` — see
-    /// `LaunchOptions`, which carries the SCAFFOLDING(MBQD3-10) removal
-    /// marker for the whole hook.
+    /// `LaunchOptions`, which documents why this hook is kept
+    /// permanently rather than removed.
     private let launchOptions: LaunchOptions
 
     /// Injectable so a caller can supply a pre-built state (previews, and

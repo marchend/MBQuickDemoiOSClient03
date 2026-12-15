@@ -175,7 +175,7 @@ network calls and no iOS build toolchain, and the
 to build or `curl` against — so neither gate could be *executed*, and
 neither is recorded as passed. Same rule as MBQD3-7/MBQD3-9 above: "could
 not execute, here is precisely why" beats a plausible transcript nobody
-produced. Gates 3+ have not been attempted.
+produced.
 
 Two findings were made without execution and are fixed in that PR: the
 README's documented `xcodebuild test` destination (now carrying the
@@ -192,3 +192,55 @@ Backend and not built by this client. MBQD3-10 deletes the directory from
 this repo once the content has been folded into
 `MBQuickDemoMockBackend03`; that fold-in needs a follow-up ticket on that
 repo's side, since no task here has write access to it.
+
+**Gates 3–9 (simulator build/launch, the manual keyboard-driven
+walkthrough, and mockup fidelity): BLOCKED.** The per-gate detail — what
+was attempted, what was reviewed instead, and exactly what has to happen
+to turn each gate into a real pass — is recorded in
+[`docs/gate-walkthrough/gate-3-9-results.md`](gate-walkthrough/gate-3-9-results.md),
+written by sub-task MBQD3-28 (PR 2). Same conclusion as Gates 1–2 above,
+for the same underlying reason: this task's environment has no iOS
+Simulator, no on-screen-keyboard-typing control, no screenshot-capture
+tool, and no shell/process tool to start or stop a Mock Backend — so
+none of Gates 3–9 could be *executed*, and none is recorded as passed.
+Gate 5 is recorded as the plan's own named escape hatch,
+**blocked-pending-human-execution**, because the plan explicitly
+anticipates exactly this environment limitation for that gate. A dry,
+line-by-line review of the relevant source (`LoginViewModel`,
+`BankServiceError`, `Colors.swift`, `LandingSampleData.swift`, the
+`ios-build.yml` CI workflow) found the implementation coded to satisfy
+every gate's requirement — §5.2's figures appear verbatim in the sample
+data, the palette has no stray colour, the password-only hint logic and
+the no-red error copy are both present — but a static review is not
+execution, and no defect was found through execution because no
+execution happened. Nothing is fixed and nothing is raised as a tracked
+defect in that PR, for the same reason.
+
+## MBQD3-10 — final rollup, all nine gates
+
+| Gate | Requirement | Verdict |
+|---|---|---|
+| 1 | Clean-clone build/test, README-only, both repos | **BLOCKED** — no shell/clone tool; no Mock Backend implementation to build |
+| 2 | `curl` contract check, both endpoints, 200/400/401 | **BLOCKED** — no network/curl tool; no running Mock Backend |
+| 3 | iOS simulator build + launch, no crash | **BLOCKED** — no iOS build/Simulator toolchain |
+| 4 | Full login → Landing → logout → re-login walkthrough, §5.2 figures | **BLOCKED** — no Simulator, no running Mock Backend, no typing control, no screenshot capture |
+| 5 | Password-only: disabled button + §4.1 hint | **BLOCKED-PENDING-HUMAN-EXECUTION** — no keyboard-typing UI control |
+| 6 | Empty vs. filled field, side-by-side screenshot | **BLOCKED** — no typing control, no screenshot capture |
+| 7 | Wrong password: inline grey message, stays on Login | **BLOCKED** — no Simulator/backend/typing/screenshot capture |
+| 8 | Backend stopped: reach-the-server message | **BLOCKED** — no shell/process tool, no Mock Backend implementation reachable |
+| 9 | Mockup fidelity (layout, spacing, palette) | **BLOCKED** — no screenshot capture, no rendered app to compare |
+
+**Final verdict: BLOCKED, 9 of 9 gates**, for reasons specific to each
+gate but rooted in one shared limitation — this story's own
+acceptance criteria require every gate to be "executed by hand, on a
+clean machine" with real screenshot/transcript evidence, and the
+environment these two sub-tasks ran in has no shell, no network, no
+iOS Simulator, no keyboard-typing control and no screenshot capture.
+Per AC5 and this file's own standing rule (stated for MBQD3-7/MBQD3-9
+above): "could not execute, here is precisely why" beats a plausible
+transcript nobody produced, so none of the nine gates is recorded as
+passed. No defect was found or fixed, because no execution happened to
+find one. Closing this out for real needs a human operator — or a
+future task in a differently-provisioned environment — to run Gates
+1–9 by hand against merged `main` of both repositories and attach the
+real transcripts and screenshots both evidence docs are missing.
