@@ -90,7 +90,17 @@ not type), screenshot the loaded Landing screen, tap `Log out`,
 screenshot the empty Login screen again. That covers launch → sign-in →
 Landing → log-out → empty Login, but:
 
-- It does not cover the walkthrough's final "sign in again" step.
+- It does not cover the walkthrough's final "sign in again" step, and
+  it structurally *cannot* as written: the prefill applies to the first
+  Login screen only (`RootView.loginPrefill(launchOptions:hasSignedInBefore:)`
+  returns `nil` once a sign-in has happened, so the form a `Log out`
+  returns to is genuinely empty), and the probe can tap but not type —
+  a second `Sign in` tap would meet a disabled button. Adding that tail
+  would therefore add a step no probe run could ever pass. For that
+  reason the journey's `stories` list stays `MBQD3-9`/`MBQD3-26`: it is
+  not claimed as evidence for MBQD3-10/MBQD3-28, because it stops one
+  step short of Gate 4's shape. Closing Gate 4 needs the human run this
+  document already calls for, not a widened attribution.
 - Whether it has actually been *run* against a live app and a live Mock
   Backend, and whether the resulting screenshots were captured, is not
   something this task can assert or verify — `docs/verification-status.md`
