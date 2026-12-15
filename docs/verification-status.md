@@ -128,9 +128,13 @@ and the prefill applies to the first Login screen only, so the empty
 form a `Log out` or a `401` returns to is still genuinely empty. No
 credential is compiled into the app.
 
-That hook is scaffolding, not product behaviour, and is marked as such:
-`SCAFFOLDING(MBQD3-10)` in `Sources/App/LaunchOptions.swift` names the
-story that deletes it (and its tests) once a captured §7 run is attached.
+That hook is a test affordance, not product behaviour. It was originally
+tagged for deletion by MBQD3-10 "once a captured §7 run is attached";
+that run never happened (MBQD3-10 closed BLOCKED on 9 of 9 gates), and
+the hook is now **kept deliberately** rather than pending removal — the
+decision, and its reasoning, are recorded under "Outstanding scaffolding
+after MBQD3-10" at the end of this file and in the doc comment on
+`Sources/App/LaunchOptions.swift`.
 It is also DEBUG-only — `LaunchOptions.fromProcess` is the single place a
 process's arguments and environment are read, and a Release build yields
 empty options unconditionally, so the shipping binary has no prefill
@@ -175,7 +179,7 @@ network calls and no iOS build toolchain, and the
 to build or `curl` against — so neither gate could be *executed*, and
 neither is recorded as passed. Same rule as MBQD3-7/MBQD3-9 above: "could
 not execute, here is precisely why" beats a plausible transcript nobody
-produced. Gates 3+ have not been attempted.
+produced.
 
 Two findings were made without execution and are fixed in that PR: the
 README's documented `xcodebuild test` destination (now carrying the
@@ -185,10 +189,104 @@ that asserts every status the published contract pins and exits non-zero
 on a mismatch. **That script has never been run** — until someone pastes
 a real transcript into the gate document, its existence is not evidence.
 
-`mock-backend/` is itself **`SCAFFOLDING(MBQD3-10)`**, like
-`Sources/App/LaunchOptions.swift` above: a recommendation doc plus a
-script for a *different* repository, not a vendored copy of the Mock
-Backend and not built by this client. MBQD3-10 deletes the directory from
-this repo once the content has been folded into
-`MBQuickDemoMockBackend03`; that fold-in needs a follow-up ticket on that
-repo's side, since no task here has write access to it.
+`mock-backend/` is itself a **temporary artifact in the wrong repo**: a
+recommendation doc plus a script for a *different* repository, not a
+vendored copy of the Mock Backend and not built by this client. MBQD3-10
+was named as the story that deletes the directory from this repo once
+the content had been folded into `MBQuickDemoMockBackend03`; that
+fold-in needs a follow-up ticket on that repo's side, since no task here
+has write access to it, and **no such ticket exists yet** — see
+"Outstanding scaffolding after MBQD3-10" at the end of this file, which
+is the index of what each remaining artifact is waiting on.
+
+**Gates 3–9 (simulator build/launch, the manual keyboard-driven
+walkthrough, and mockup fidelity): BLOCKED.** The per-gate detail — what
+was attempted, what was reviewed instead, and exactly what has to happen
+to turn each gate into a real pass — is recorded in
+[`docs/gate-walkthrough/gate-3-9-results.md`](gate-walkthrough/gate-3-9-results.md),
+written by sub-task MBQD3-28 (PR 2). Same conclusion as Gates 1–2 above,
+for the same underlying reason: this task's environment has no iOS
+Simulator, no on-screen-keyboard-typing control, no screenshot-capture
+tool, and no shell/process tool to start or stop a Mock Backend — so
+none of Gates 3–9 could be *executed*, and none is recorded as passed.
+Gate 5 is recorded as the plan's own named escape hatch,
+**blocked-pending-human-execution**, because the plan explicitly
+anticipates exactly this environment limitation for that gate. A dry,
+line-by-line review of the relevant source (`LoginViewModel`,
+`BankServiceError`, `Colors.swift`, `LandingSampleData.swift`, the
+`ios-build.yml` CI workflow) found the implementation coded to satisfy
+every gate's requirement — §5.2's figures appear verbatim in the sample
+data, the palette has no stray colour, the password-only hint logic and
+the no-red error copy are both present — but a static review is not
+execution, and no defect was found through execution because no
+execution happened. Nothing is fixed and nothing is raised as a tracked
+defect in that PR, for the same reason.
+
+## MBQD3-10 — final rollup, all nine gates
+
+| Gate | Requirement | Verdict |
+|---|---|---|
+| 1 | Clean-clone build/test, README-only, both repos | **BLOCKED** — no shell/clone tool; no Mock Backend implementation to build |
+| 2 | `curl` contract check, both endpoints, 200/400/401 | **BLOCKED** — no network/curl tool; no running Mock Backend |
+| 3 | iOS simulator build + launch, no crash | **BLOCKED** — no iOS build/Simulator toolchain |
+| 4 | Full login → Landing → logout → re-login walkthrough, §5.2 figures | **BLOCKED** — no Simulator, no running Mock Backend, no typing control, no screenshot capture |
+| 5 | Password-only: disabled button + §4.1 hint | **BLOCKED-PENDING-HUMAN-EXECUTION** — no keyboard-typing UI control |
+| 6 | Empty vs. filled field, side-by-side screenshot | **BLOCKED** — no typing control, no screenshot capture |
+| 7 | Wrong password: inline grey message, stays on Login | **BLOCKED** — no Simulator/backend/typing/screenshot capture |
+| 8 | Backend stopped: reach-the-server message | **BLOCKED** — no shell/process tool, no Mock Backend implementation reachable |
+| 9 | Mockup fidelity (layout, spacing, palette) | **BLOCKED** — no screenshot capture, no rendered app to compare |
+
+**Final verdict: BLOCKED, 9 of 9 gates**, for reasons specific to each
+gate but rooted in one shared limitation — this story's own
+acceptance criteria require every gate to be "executed by hand, on a
+clean machine" with real screenshot/transcript evidence, and the
+environment these two sub-tasks ran in has no shell, no network, no
+iOS Simulator, no keyboard-typing control and no screenshot capture.
+Per AC5 and this file's own standing rule (stated for MBQD3-7/MBQD3-9
+above): "could not execute, here is precisely why" beats a plausible
+transcript nobody produced, so none of the nine gates is recorded as
+passed. No defect was found or fixed, because no execution happened to
+find one. Closing this out for real needs a human operator — or a
+future task in a differently-provisioned environment — to run Gates
+1–9 by hand against merged `main` of both repositories and attach the
+real transcripts and screenshots both evidence docs are missing.
+
+### Outstanding scaffolding after MBQD3-10
+
+MBQD3-10 was named as the owner of removal for two scaffolding
+artifacts, and it is closing **BLOCKED** without having executed the
+gates that were the precondition for either removal. The tags that
+pointed at it have therefore been taken out of the tree, because a tag
+naming a closed story tells the next reader nothing. This subsection
+replaces them: it is the single place recording, per artifact, what was
+decided and who owns what is left. Nothing here is a pass, and nothing
+here was executed.
+
+| Artifact | Original obligation | Status now | Owner |
+|---|---|---|---|
+| `Sources/App/LaunchOptions.swift` (+ `Tests/LaunchOptionsTests.swift`, the prefill cases in `Tests/RootViewTests.swift`) | MBQD3-10 deletes it "once a captured §7 run is attached" | **KEPT ON PURPOSE** — reclassified as a permanent test affordance | No one; the decision is final unless reopened |
+| `mock-backend/` (`README.md`, `scripts/verify-mock-backend.sh`) | MBQD3-10 deletes the directory once the content is folded into `MBQuickDemoMockBackend03` | **STILL OUTSTANDING** — fold-in never happened, directory still here | **UNOWNED — a follow-up ticket on the `MBQuickDemoMockBackend03` side must be raised by whoever closes MBQD3-10** |
+
+**On keeping `LaunchOptions`.** The condition its marker named — a
+captured §7 run — was never met, so this is a *different* decision from
+the one the marker described, taken deliberately rather than by default:
+an automated driver can tap but cannot type, and the Sign in button
+stays disabled until both fields are non-empty, so without this hook no
+automated run and no runtime probe can ever get past Login — in this
+story or any later one. That makes it a standing affordance rather than
+a stand-in awaiting deletion. It costs the customer nothing: the hook is
+DEBUG-only (`LaunchOptions.fromProcess` yields empty options
+unconditionally in Release), compiles no credential in, and applies to
+the first Login screen only. If a reviewer disagrees with the
+reclassification, this is the line to push back on — it is recorded here
+precisely so the choice is visible rather than buried in a doc comment.
+
+**On `mock-backend/`.** This one is *not* resolved, and is recorded as
+unowned rather than quietly inherited. No task in this repo has write or
+PR access to `MBQuickDemoMockBackend03`, so the fold-in that precedes
+deletion cannot be done from here and no ticket for it could be filed
+from here either. Until that ticket exists, the directory stays, and
+anyone reading `mock-backend/README.md` or
+`mock-backend/scripts/verify-mock-backend.sh` is pointed back at this
+table. Note also that `verify-mock-backend.sh` has never been run (Gate
+2, BLOCKED), so its presence is a recommendation, not evidence.

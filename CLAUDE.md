@@ -47,7 +47,8 @@ Sources/App/
                                # POST /api/login success (implemented)
   LaunchOptions.swift          # DEBUG-only Login-prefill hook: lets a
                                # tap-only driver reach Landing via the REAL
-                               # sign-in; SCAFFOLDING(MBQD3-10) (implemented)
+                               # sign-in; kept test affordance, DEBUG-only
+                               # (docs/verification-status.md) (implemented)
   Info.plist                  # API_BASE_URL ($(BASE_URL)), ATS exception,
                                # portrait-only orientation (implemented)
   PrivacyInfo.xcprivacy       # privacy manifest stub (implemented)
